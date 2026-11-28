@@ -481,11 +481,14 @@ def script_language(text: str) -> str:
     hinglish = ["ko", "ne", "ka", "ki", "hai", "udhaar", "udhar", "jama", "sau", "hazaar", "haan", "nahi", "tak",
                 "dega", "kis", "baaki", "hisaab", "rameshla", "lihu", "likho", "likh", "theek", "rupaye", "diye",
                 "kitna", "kitne", "kitni", "mahine", "hafte", "hua", "hue", "mila", "mile", "diya", "aaj", "paisa",
-                "paise", "batao", "kya", "mujhe", "maine", "kal", "abhi", "wala", "gaya", "kiya", "karo", "aur", "bhi"]
+                "paise", "batao", "kya", "mujhe", "maine", "kal", "abhi", "wala", "gaya", "kiya", "karo", "aur", "bhi",
+                "pichli", "pichla", "hatao", "hata", "mitao"]
     # Roman Marathi: "Rameshla", "lihu ka", "adeechshe". Hindi words that also end in "-la" don't count.
     hindi_la = {"mila", "wala", "wali", "chala", "kala", "pehla", "pahla", "gala", "bola", "khula", "mela", "sala",
                 "tala", "pala", "hila", "dila", "kila", "jala", "bhala", "akela", "thela", "kela", "dala", "nikla"}
-    roman_marathi = (re.search(r"\bshe\b|lihu|\baahe\b|\bnako\b|\bkiti\b|milale|adeech", low)
+    # "she" is Marathi for hundred only after a number ("don she" = 200), never English "she'll"
+    roman_marathi = (re.search(r"\b(?:ek|don|teen|tin|char|chaar|paach|pach|saha|saat|aath|nau)\s?she\b|lihu|\baahe\b|"
+                               r"\bnako\b|\bkiti\b|milale|adeech", low)
                      or any(w.endswith("la") and len(w) > 3 and w not in hindi_la and not w.endswith(("wala", "vala"))
                             for w in low.split()))
     if roman_marathi:

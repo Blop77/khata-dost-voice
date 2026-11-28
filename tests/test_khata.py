@@ -365,3 +365,26 @@ def test_ai_name_with_marathi_suffix_uses_the_rules_name():
     assert khata.merge(rules, {**ai, "customer_name": "Ramesh"})["customer_name"] == "Ramesh"
     # a real name that merely ends in "la" is left alone
     assert khata.merge({**rules, "customer_name": "Kama"}, {**ai, "customer_name": "Kamala"})["customer_name"] == "Kamala"
+
+
+def test_name_and_amount_only_asks_credit_or_payment():
+    out = say("Ramesh 200")
+    assert out["awaiting"] == "type" and out["draft"]["amount"] == 200
+
+
+def test_english_she_is_not_marathi():
+    assert parser.script_language("Give Priya 120 credit, she'll pay Friday") == "en-IN"
+    assert parser.script_language("Ramesh la don she udhaar") == "mr-IN"  # Roman Marathi "don she" = 200
+
+
+def test_pichli_entry_hatao_is_hinglish():
+    assert parser.script_language("pichli entry hatao") == "hi-IN"
+
+
+def test_ai_unclear_does_not_drop_a_clear_name_and_amount():
+    rules = {"intent": "entry", "amount_rupees": 200, "customer_name": "Ramesh", "entry_type": None,
+             "items": None, "due_date": None, "item_fixes": []}
+    ai = {"intent": "unclear", "amount_rupees": None, "customer_name": None, "entry_type": None,
+          "items": None, "due_date": None, "period": None, "language": "hi-IN"}
+    assert khata.merge(rules, ai)["intent"] == "entry"
+    assert khata.merge({**rules, "intent": "unclear", "amount_rupees": None, "customer_name": None}, ai)["intent"] == "unclear"
