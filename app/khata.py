@@ -244,6 +244,13 @@ def merge(rules: dict, ai: dict | None) -> dict:
     for k in ("customer_name", "entry_type", "items", "due_date"):
         out[k] = ai.get(k) or rules.get(k)
     out["customer_name"] = clean_name(out["customer_name"])
+    r_name, a_name = rules.get("customer_name"), out["customer_name"]
+    for suffix in ("ला", "ने", "नी", "la", "ne", "ni"):
+        if r_name and a_name and a_name.endswith(suffix) and \
+                ledger.name_key(a_name[:-len(suffix)]) == ledger.name_key(r_name) and \
+                any(c["name_key"] == ledger.name_key(r_name) for c in ledger.find_customers(r_name)):
+            out["customer_name"] = r_name  # the model kept a Marathi case ending: "रमेशला" / "Rameshla" is Ramesh
+            break
     out["period"] = ai.get("period") or rules.get("period")
     if rules["intent"] == "summary_query" and ai["intent"] in ("unclear", "dues_query", "entry"):
         out["intent"] = "summary_query"  # the rules recognised a clear period-total question

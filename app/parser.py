@@ -471,7 +471,7 @@ def script_language(text: str) -> str:
         if "ळ" in text:  # ळ is everyday Marathi (मिळाले, मंगळवार) and almost never Hindi
             return "mr-IN"
         marathi = (rf"(आहे|नको|दिले|झाले|पर्यंत|उद्या|अडीच|लिहू|बरोबर|किती|महिन्यात|आठवड्यात|नाही{end}|[ऀ-ॿ]+शे{end}|"
-                   rf"[ऀ-ॿ]{{2,}}ला{end})")
+                   rf"[ऀ-ॿ]{{2,}}(?<!वा)ला{end})")  # "रमेशला" is Marathi; "दूधवाला" is Hindi
         # "-ला" alone is also Hindi ("मिला", "दिला"), so it only counts next to money talk
         m = re.search(marathi, text)
         if m and (not m.group(0).endswith("ला") or parse_amount(text) or _has(text, UDHAAR + JAMA)):

@@ -344,3 +344,24 @@ def test_ai_cancel_with_a_new_amount_is_a_correction():
     assert khata.merge({**rules, "intent": "entry"}, ai)["intent"] == "correct"
     ai_plain_no = {**ai, "amount_rupees": None}
     assert khata.merge({**rules, "intent": "cancel", "amount_rupees": None}, ai_plain_no)["intent"] == "cancel"
+
+
+@pytest.mark.parametrize("text", ["दूधवाला को पचास का उधार", "सब्ज़ीवाला ने 200 जमा किया"])
+def test_hindi_wala_words_are_not_marathi(text):
+    assert parser.script_language(text) == "hi-IN"
+
+
+def test_marathi_la_suffix_still_marathi():
+    assert parser.script_language("रमेशला 250 उधार") == "mr-IN"
+
+
+def test_ai_name_with_marathi_suffix_uses_the_rules_name():
+    rules = {"intent": "entry", "amount_rupees": 250, "customer_name": "रमेश", "entry_type": "udhaar",
+             "items": None, "due_date": None, "item_fixes": []}
+    ai = {"intent": "entry", "amount_rupees": 250, "customer_name": "Rameshla", "entry_type": "udhaar",
+          "items": None, "due_date": None, "period": None, "language": "mr-IN"}
+    assert khata.merge(rules, ai)["customer_name"] == "रमेश"
+    assert khata.merge(rules, {**ai, "customer_name": "रमेशला"})["customer_name"] == "रमेश"
+    assert khata.merge(rules, {**ai, "customer_name": "Ramesh"})["customer_name"] == "Ramesh"
+    # a real name that merely ends in "la" is left alone
+    assert khata.merge({**rules, "customer_name": "Kama"}, {**ai, "customer_name": "Kamala"})["customer_name"] == "Kamala"
