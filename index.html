@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0d18">
+<title>Khata Dost · live demo</title>
+<style>
+  :root { --bg:#0a0d18; --ink:#eef0ff; --muted:#9aa3c7; --card:#121729; --line:#232a45;
+          --grad:linear-gradient(135deg,#8b5cf6,#6366f1,#22d3ee); }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px 16px;
+         background:radial-gradient(60% 50% at 20% 0%,rgba(139,92,246,.18),transparent),
+                    radial-gradient(50% 40% at 90% 100%,rgba(34,211,238,.12),transparent),var(--bg);
+         color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Devanagari",sans-serif; }
+  main { width:100%; max-width:440px; text-align:center; }
+  .seal { width:64px; height:64px; margin:0 auto 18px; border-radius:20px; background:var(--grad);
+          display:grid; place-items:center; font-size:32px; font-weight:700; color:#fff;
+          box-shadow:0 10px 40px rgba(99,102,241,.35); }
+  h1 { margin:0 0 4px; font-size:26px; }
+  .tag { margin:0 0 24px; color:var(--muted); }
+  .status { display:flex; gap:10px; align-items:center; justify-content:center; color:var(--muted); min-height:24px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:#22d3ee; animation:pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.25; transform:scale(.7); } }
+  @media (prefers-reduced-motion: reduce) { .dot { animation:none; } }
+  .card { margin-top:22px; padding:18px; border:1px solid var(--line); border-radius:16px; background:var(--card); text-align:left; }
+  .card p { margin:0 0 10px; }
+  .card ul { margin:0; padding-left:20px; color:var(--muted); }
+  .card li { margin:6px 0; }
+  a { color:#a5b4fc; }
+  code { background:#1b2140; padding:2px 6px; border-radius:6px; font-size:14px; }
+  .btn { display:inline-block; margin-top:18px; padding:10px 18px; border-radius:999px; background:var(--grad);
+         color:#fff; font-weight:600; text-decoration:none; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="seal">₹</div>
+  <h1>Khata Dost</h1>
+  <p class="tag">बोलो, खाता लिखो · a voice ledger for kirana udhaar</p>
+
+  <div class="status" id="status"><span class="dot"></span><span id="msg">Opening the live demo…</span></div>
+  <a class="btn" id="direct" href="#" hidden>Open the app</a>
+
+  <div class="card" id="offline" hidden>
+    <p><strong>The live demo is offline right now.</strong> It runs on a small free server that is sometimes restarted.</p>
+    <ul>
+      <li id="video-li" hidden>Watch it working: <a id="video" href="#">demo video</a></li>
+      <li>Code, tests and pitch deck: <a href="https://github.com/Blop77/khata-dost-voice">github.com/Blop77/khata-dost-voice</a></li>
+      <li>Run it yourself with no keys: <code>docker compose up --build</code>, then open <code>localhost:8000</code></li>
+    </ul>
+  </div>
+  <noscript><p><a href="https://connect-amsterdam-july-conduct.trycloudflare.com/">Open the live demo</a></p></noscript>
+</main>
+<script>
+  // Where the app is running right now. This one line is all that changes when the server moves.
+  const TARGET = "https://connect-amsterdam-july-conduct.trycloudflare.com";
+  const VIDEO = "";  // YouTube link, shown only if the demo is offline
+
+  const msg = document.getElementById("msg");
+  const direct = document.getElementById("direct");
+  direct.href = TARGET + "/";
+  if (VIDEO) { document.getElementById("video").href = VIDEO; document.getElementById("video-li").hidden = false; }
+
+  async function up() {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 10000);
+    try {
+      const r = await fetch(TARGET + "/api/ping", { signal: ctl.signal, cache: "no-store" });
+      return r.ok && (await r.json()).ok === true;
+    } catch (e) { return false; } finally { clearTimeout(timer); }
+  }
+
+  (async () => {
+    const started = Date.now();
+    for (let attempt = 1; Date.now() - started < 75000; attempt++) {
+      if (await up()) { msg.textContent = "Opening…"; location.replace(TARGET + "/"); return; }
+      if (attempt === 1) { msg.textContent = "Waking the server up, this can take up to a minute…"; direct.hidden = false; }
+      await new Promise(res => setTimeout(res, 4000));
+    }
+    document.getElementById("status").hidden = true;
+    document.getElementById("offline").hidden = false;
+  })();
+</script>
+</body>
+</html>
