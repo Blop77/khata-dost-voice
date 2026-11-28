@@ -247,8 +247,8 @@ def merge(rules: dict, ai: dict | None) -> dict:
     out["period"] = ai.get("period") or rules.get("period")
     if rules["intent"] == "summary_query" and ai["intent"] in ("unclear", "dues_query", "entry"):
         out["intent"] = "summary_query"  # the rules recognised a clear period-total question
-    if ai["intent"] == "cancel" and rules["intent"] == "correct":
-        out["intent"] = "correct"  # "nahi nahi, Ganesh" changes the name; it doesn't cancel
+    if ai["intent"] == "cancel" and (rules["intent"] == "correct" or (rules["intent"] == "entry" and rules.get("amount_rupees"))):
+        out["intent"] = "correct"  # "nahi nahi, Ganesh" / "I made a mistake, 400" change the draft; they don't cancel
     a, r = ai.get("amount_rupees"), rules.get("amount_rupees")
     out["amount_rupees"] = a if a else r
     if a and r and a != r:

@@ -322,3 +322,25 @@ def test_ping_allows_the_github_pages_link():
 def test_baad_mein_chuka_dega_means_udhaar():
     assert parser.entry_type("Mohan ko sau rupaye, baad mein chuka dega") == "udhaar"
     assert parser.entry_type("मोहन को सौ रुपये, बाद में चुका देगा") == "udhaar"
+
+
+@pytest.mark.parametrize("fix", [
+    "Hey, I made a mistake. Actually, I wanted to say 400.",
+    "Sorry, I meant 400",
+    "Oh wait, it should be 400",
+])
+def test_english_correction_changes_amount_not_customer(fix):
+    say("Sunita ne teen sau jama kiya")
+    out = say(fix)
+    assert out["draft"]["name"] == "Sunita" and out["draft"]["amount"] == 400
+
+
+def test_ai_cancel_with_a_new_amount_is_a_correction():
+    rules = {"intent": "correct", "amount_rupees": 400, "customer_name": None, "entry_type": None,
+             "items": None, "due_date": None, "item_fixes": []}
+    ai = {"intent": "cancel", "amount_rupees": 400, "customer_name": None, "entry_type": None,
+          "items": None, "due_date": None, "period": None, "language": "en-IN"}
+    assert khata.merge(rules, ai)["intent"] == "correct"
+    assert khata.merge({**rules, "intent": "entry"}, ai)["intent"] == "correct"
+    ai_plain_no = {**ai, "amount_rupees": None}
+    assert khata.merge({**rules, "intent": "cancel", "amount_rupees": None}, ai_plain_no)["intent"] == "cancel"

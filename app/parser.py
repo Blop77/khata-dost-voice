@@ -257,6 +257,9 @@ EN_STOP = {"give", "gave", "add", "write", "put", "please", "how", "much", "does
            "entry", "owe", "owes", "money", "rupees", "rupee", "credit", "paid", "pay", "by", "due", "remind", "show",
            "tell", "account", "balance", "yes", "no", "okay", "new", "customer", "and", "with", "on", "has", "have", "from",
            "total", "this", "week", "month", "much", "did", "receive", "received", "got", "money",
+           # filler in spoken corrections: "Hey, I made a mistake, I meant 400"
+           "hey", "hi", "hello", "oh", "oops", "wait", "sorry", "actually", "mistake", "made", "meant", "mean", "wanted",
+           "want", "say", "said", "it", "was", "be", "wrong", "not",
            # Hindi/Marathi period and question words are never names either
            "is", "इस", "kul", "कुल", "kitna", "kitne", "कितना", "कितने", "कितनी", "hafte", "हफ्ते", "हफ़्ते", "mahine",
            "महीने", "aaj", "आज", "ab", "अब", "या", "किती", "kiti", "आठवड्यात", "महिन्यात"}
