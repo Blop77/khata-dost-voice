@@ -56,13 +56,13 @@
   <noscript><p><a href="https://resume-diagnostic-oxford-percent.trycloudflare.com/">Open the live demo</a></p></noscript>
 </main>
 <script>
-  // Where the app is running right now. This one line is all that changes when the server moves.
-  const TARGET = "https://resume-diagnostic-oxford-percent.trycloudflare.com";
+  // Where the app is running right now. target.txt holds the live address and is read fresh on every visit,
+  // so a browser's saved copy of this page never sends anyone to an old address. This is only the fallback.
+  let TARGET = "https://resume-diagnostic-oxford-percent.trycloudflare.com";
   const VIDEO = "";  // YouTube link, shown only if the demo is offline
 
   const msg = document.getElementById("msg");
   const direct = document.getElementById("direct");
-  direct.href = TARGET + "/";
   if (VIDEO) { document.getElementById("video").href = VIDEO; document.getElementById("video-li").hidden = false; }
 
   async function up() {
@@ -75,6 +75,11 @@
   }
 
   (async () => {
+    try {
+      const t = (await (await fetch("target.txt?t=" + Date.now(), { cache: "no-store" })).text()).trim();
+      if (/^https:\/\/[\w.-]+$/.test(t)) TARGET = t;
+    } catch (e) {}
+    direct.href = TARGET + "/";
     const started = Date.now();
     for (let attempt = 1; Date.now() - started < 75000; attempt++) {
       if (await up()) { msg.textContent = "Opening…"; location.replace(TARGET + "/"); return; }
