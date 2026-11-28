@@ -13,7 +13,7 @@ from reportlab.platypus import (BaseDocTemplate, Frame, PageBreak, PageTemplate,
 
 LINKS = {
     "github": "https://github.com/Blop77/khata-dost-voice",
-    "video": "[TODO: YouTube link]",
+    "video": "youtu.be/ZpQHA0AzN1M",
     "live": "blop77.github.io/khata-dost-voice",
 }
 OUT = Path(__file__).resolve().parent / "Khata_Dost_pitch.pdf"
@@ -181,7 +181,10 @@ slide("4 · LAUNCH PLAN", "Start in one market lane, prove the numbers, then spr
       Spacer(1, 6),
       Paragraph("<b>Model:</b> the ledger is free; reminders and multi-staff use are a small monthly fee once the pilot shows "
                 "recovered money is larger than the fee.", body),
-      Paragraph("<b>User testing so far:</b> [TODO: number of shop owners who tried it, and what they said]", body))
+      Paragraph("<b>User testing so far:</b> not yet with shop owners. So far I have tested it myself at a simulated "
+                "counter, with 90 automated tests and a 42-command stress test of hard voice inputs (odd amounts, "
+                "corrections, similar names, prompt-injection attempts); every bug it found in the supported languages "
+                "is fixed. The 10 shops in weeks 1 to 2 are the first test with real owners.", body))
 
 slide("WHAT IS REAL TODAY", "Built, tested, and honest about the rest",
       table([
@@ -190,7 +193,7 @@ slide("WHAT IS REAL TODAY", "Built, tested, and honest about the rest",
            "WhatsApp Business API sending (prototype uses a WhatsApp share link and a downloadable voice note)"],
           ["Customer receipts and reminders in the customer's language, consent with timestamp, 8 am to 7 pm rule",
            "Other Indian languages beyond Hindi, Marathi and English replies"],
-          ["Keyless mode, Docker one-command start, 77 automated tests, CI that starts the container with no keys",
+          ["Keyless mode, Docker one-command start, 90 automated tests, CI that starts the container with no keys",
            "Multi-shop accounts, login, offline queue, backups"],
       ], [425, 425]),
       Spacer(1, 6),

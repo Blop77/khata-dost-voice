@@ -6,6 +6,8 @@ Built for **India Runs on Voice** (Scaler × Wispr Flow), Round 2 · theme: *Liv
 
 ![check](https://github.com/Blop77/khata-dost-voice/actions/workflows/check.yml/badge.svg)
 
+**Demo video (2:47):** https://youtu.be/ZpQHA0AzN1M
+
 **Live demo:** https://blop77.github.io/khata-dost-voice/ (use Chrome and allow the mic). This fixed link checks that the demo server is up and forwards you to it. If the server is down, it shows the video and the one-command way to run the app yourself.
 
 ## Run it (one command, no keys needed)
@@ -81,7 +83,7 @@ A ledger is money, so the design is built around not getting amounts wrong:
 |---|---|
 | Voice entry, read-back, spoken yes, corrections, undo, balances, dues, reminders (Hindi, Hinglish, Marathi, English) | Sending through the WhatsApp Business API. The prototype opens a WhatsApp share link and offers the voice note as an MP3 |
 | Customer receipts in the customer's language, consent log, 8 am–7 pm rule | Reply templates for languages beyond Hindi, Marathi and English |
-| Keyless mode, one-command Docker start, 77 automated tests, CI | Login, multiple shops or staff, offline queue, backups |
+| Keyless mode, one-command Docker start, 90 automated tests, CI | Login, multiple shops or staff, offline queue, backups |
 
 Demo customers are synthetic. The ledger is a single-shop SQLite file (`/data/khata.db` in Docker).
 
