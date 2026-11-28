@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile  # noqa: E402
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile  # noqa: E402
 from fastapi.responses import StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
@@ -46,6 +46,14 @@ def config():
         "llm": brain.provider() if brain.llm_enabled() else None,
         "shop": khata.SHOP,
     }
+
+
+@app.get("/api/ping")
+def ping(response: Response):
+    """Lets the fixed demo link on GitHub Pages check that this server is up before sending a judge here."""
+    response.headers["Access-Control-Allow-Origin"] = "https://blop77.github.io"
+    response.headers["Cache-Control"] = "no-store"
+    return {"ok": True}
 
 
 @app.post("/api/turn")

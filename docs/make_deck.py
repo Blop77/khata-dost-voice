@@ -14,7 +14,7 @@ from reportlab.platypus import (BaseDocTemplate, Frame, PageBreak, PageTemplate,
 LINKS = {
     "github": "https://github.com/Blop77/khata-dost-voice",
     "video": "[TODO: YouTube link]",
-    "live": "[TODO: live link, if submitted]",
+    "live": "blop77.github.io/khata-dost-voice",
 }
 OUT = Path(__file__).resolve().parent / "Khata_Dost_pitch.pdf"
 W, H = landscape((540, 960))  # 16:9
@@ -190,7 +190,7 @@ slide("WHAT IS REAL TODAY", "Built, tested, and honest about the rest",
            "WhatsApp Business API sending (prototype uses a WhatsApp share link and a downloadable voice note)"],
           ["Customer receipts and reminders in the customer's language, consent with timestamp, 8 am to 7 pm rule",
            "Other Indian languages beyond Hindi, Marathi and English replies"],
-          ["Keyless mode, Docker one-command start, 76 automated tests, CI that starts the container with no keys",
+          ["Keyless mode, Docker one-command start, 77 automated tests, CI that starts the container with no keys",
            "Multi-shop accounts, login, offline queue, backups"],
       ], [425, 425]),
       Spacer(1, 6),

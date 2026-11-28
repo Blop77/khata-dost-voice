@@ -10,7 +10,8 @@ COPY app ./app
 COPY web ./web
 COPY tracks ./tracks
 
-RUN mkdir -p /data
+# Writable by any user: Hugging Face Spaces runs the container as a non-root user.
+RUN mkdir -p /data && chmod 777 /data
 VOLUME ["/data"]
 EXPOSE 8000
 

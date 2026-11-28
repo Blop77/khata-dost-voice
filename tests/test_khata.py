@@ -309,3 +309,11 @@ def test_hindi_full_stop_from_speech_to_text():
 
 def test_hindi_words_ending_in_ne_are_not_marathi_names():
     assert parser.understand("इस महीने कितना जमा हुआ?")["intent"] == "summary_query"
+
+
+def test_ping_allows_the_github_pages_link():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    r = TestClient(app).get("/api/ping")
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    assert r.headers["access-control-allow-origin"] == "https://blop77.github.io"
