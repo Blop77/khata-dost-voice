@@ -150,7 +150,8 @@ def _has(text: str, words) -> bool:
 
 UDHAAR = ["udhaar", "udhar", "udhari", "उधार", "उधारी", "credit", "baaki likh", "likh lo", "khate me", "khate mein",
           "खाते में", "le gaya", "le gayi", "ले गया", "ले गई", "दिया उधार", "baad mein dega", "baad me dega", "बाद में देगा",
-          "baad mein degi", "बाद में देगी", "baad mein de dega", "नेले", "नेला"]
+          "baad mein degi", "बाद में देगी", "baad mein de dega", "baad mein chuka dega", "baad me chuka dega",
+          "बाद में चुका देगा", "नेले", "नेला"]
 # Explicit payment words win over everything.
 JAMA = ["jama", "जमा", "paid", "payment", "लौटाए", "lautaye", "chukaya", "चुकाया", "wapas", "वापस", "mile", "मिले",
         "bhar diya", "भर दिया", "kam karo", "कम करो", "ghatao", "घटाओ", "kam kar do", "कम कर दो", "परत", "भरले"]

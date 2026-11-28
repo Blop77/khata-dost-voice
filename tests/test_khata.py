@@ -317,3 +317,8 @@ def test_ping_allows_the_github_pages_link():
     r = TestClient(app).get("/api/ping")
     assert r.status_code == 200 and r.json() == {"ok": True}
     assert r.headers["access-control-allow-origin"] == "https://blop77.github.io"
+
+
+def test_baad_mein_chuka_dega_means_udhaar():
+    assert parser.entry_type("Mohan ko sau rupaye, baad mein chuka dega") == "udhaar"
+    assert parser.entry_type("मोहन को सौ रुपये, बाद में चुका देगा") == "udhaar"
