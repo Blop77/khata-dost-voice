@@ -1,4 +1,4 @@
-// Interface language for Khata Dost: Hindi (default) or English. The conversation itself still answers in
+// Interface language for Khata Dost: Hindi (default), English or Kannada. The conversation itself still answers in
 // whatever language the owner speaks; this only changes the screen text and the default reply language.
 (function () {
   const S = {
@@ -54,10 +54,37 @@
       modeAiOn: "Understanding: AI ({p}) + rules", modeAiOff: "rules only (Hindi/Hinglish/Kannada/Marathi/English)", keyNotSet: "key not set",
       locale: "en-IN", speechLang: "en-IN",
     },
+    kn: {
+      title: "ಖಾತಾ ದೋಸ್ತ್", sub: "Khata Dost", totalDue: "ಒಟ್ಟು ಬಾಕಿ", greeting: "ನಮಸ್ಕಾರ! ಯಾವ ಗ್ರಾಹಕರ ಲೆಕ್ಕ ಬರೆಯಲಿ?",
+      tagSpeak: "01 / ಮಾತಾಡಿ · Speak", yes: "✓ ಹೌದು, ಬರೆ", no: "✗ ಇಲ್ಲ", stamp: "ಬರೆದೆ ✓", mic: "ಮಾತಾಡಿ", micAria: "ಮಾತಾಡಲು ಒತ್ತಿ",
+      handsfree: "ಕೈ ಖಾಲಿ ಇಲ್ಲವೇ? \"ಹೌದು\" ತಾನಾಗಿ ಕೇಳುತ್ತೇನೆ", typePh: "ಅಥವಾ ಬರೆಯಿರಿ: Rameshge 250 saala", send: "ಕಳಿಸಿ", tryLabel: "ಹೀಗೆ ಹೇಳಿ ನೋಡಿ:",
+      receiptTag: "ಗ್ರಾಹಕರ ರಸೀದಿ · Customer receipt", play: "▶ ಕೇಳಿ", waSend: "WhatsApp ನಲ್ಲಿ ಕಳಿಸಿ", waNoNum: "WhatsApp ನಲ್ಲಿ ಕಳಿಸಿ (ನಂಬರ್ ಇಲ್ಲ)",
+      receiptNote: "ಗ್ರಾಹಕರ ಭಾಷೆಯಲ್ಲೇ ರಸೀದಿ, ಆಮೇಲೆ ಜಗಳ ಆಗಬಾರದು ಅಂತ.",
+      tagDue: "02 / ಇವತ್ತಿನ ನೆನಪು · Due today", tagCust: "03 / ಖಾತೆ · Customers", close: "ಮುಚ್ಚಿ", phone: "ಫೋನ್", lang: "ಭಾಷೆ",
+      consent: "WhatsApp ನೆನಪಿಗೆ ಗ್ರಾಹಕರು \"ಹೌದು\" ಅಂದಿದ್ದಾರೆ", save: "ಸೇವ್ ಮಾಡಿ", tagTrust: "04 / ನಂಬಿಕೆ · Why you can trust it",
+      trust1: "ನಿಮ್ಮ \"ಹೌದು\" ಇಲ್ಲದೆ ಏನೂ ಸೇವ್ ಆಗುವುದಿಲ್ಲ.", trust2: "ಹೇಳುವ ಮೊತ್ತ ಲೆಡ್ಜರ್‌ನಿಂದ ಬರುತ್ತದೆ, AI ಯಿಂದ ಅಲ್ಲ.",
+      trust3: "AI key ಇದ್ದರೆ ನಿಯಮ + AI ಎರಡೂ ಮೊತ್ತ ಹೋಲಿಸುತ್ತವೆ; ಬೇರೆ ಆದರೆ ಕೇಳುತ್ತದೆ.", trust4: "ಒಪ್ಪಿದವರಿಗೆ ಮಾತ್ರ ನೆನಪು; ಬೆಳಿಗ್ಗೆ 8 ರಿಂದ ಸಂಜೆ 7.",
+      reset: "ಡೆಮೋ ಮತ್ತೆ ಶುರು ಮಾಡಿ (reset demo data)",
+      chips: ["ರಮೇಶ್‌ಗೆ ಇನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ ಸಾಲ", "ಸುನೀತಾ ಮುನ್ನೂರು ಕಟ್ಟಿದರು", "ಯಾರ್ಯಾರು ಬಾಕಿ ಇದ್ದಾರೆ?",
+              "ಮೋಹನ್‌ಗೆ ನೂರು ರೂಪಾಯಿ ಉದ್ರಿ", "ಹಿಂದಿನ ಎಂಟ್ರಿ ತೆಗೆ", "ಇವತ್ತು ಯಾರಿಗೆ ನೆನಪಿಸಬೇಕು?", "ಈ ತಿಂಗಳು ಎಷ್ಟು ಜಮಾ ಆಯಿತು?"],
+      noMic: "ಮೈಕ್ ಸಿಗಲಿಲ್ಲ. ಕೆಳಗೆ ಬರೆದು ಕಳಿಸಿ.", heardNothingAuto: "ಏನೂ ಕೇಳಿಸಲಿಲ್ಲ. ✓ / ✗ ಒತ್ತಿ ಅಥವಾ ಮತ್ತೆ ಹೇಳಿ.",
+      noSR: "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಇಲ್ಲ. ಕೆಳಗೆ ಬರೆದು ಕಳಿಸಿ.", heardNothing: "ಏನೂ ಕೇಳಿಸಲಿಲ್ಲ. ಮತ್ತೆ ಹೇಳಿ.", srError: "ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ: ",
+      sayYes: "\"ಹೌದು\" ಹೇಳಿ…", listening: "ಕೇಳುತ್ತಿದ್ದೇನೆ…", sayYesNo: "ಹೌದು / ಇಲ್ಲ ಹೇಳಿ", speakNow: "ಮಾತಾಡಿ, ನಿಲ್ಲಿಸಿದ ತಕ್ಷಣ ಕಳಿಸುತ್ತೇನೆ",
+      thinking: "ಅರ್ಥ ಮಾಡಿಕೊಳ್ಳುತ್ತಿದ್ದೇನೆ…", checkedBoth: "AI + ನಿಯಮ ಎರಡೂ ಪರಿಶೀಲಿಸಿವೆ", checkedRules: "ನಿಯಮಗಳಿಂದ ಅರ್ಥವಾಯಿತು (AI key ಇಲ್ಲ)",
+      youSaid: "ನೀವು ಹೇಳಿದ್ದು", udhaar: "ಸಾಲ", jama: "ಜಮಾ", due: "ತಾರೀಖು", newCustomer: "🆕 ಹೊಸ ಗ್ರಾಹಕರು", fixed: "🔁 ಸರಿಪಡಿಸಿದೆ",
+      windowOpen: "ಕಳಿಸುವ ಸಮಯ: ಈಗ ಸರಿ", windowClosed: "ಕಳಿಸುವ ಸಮಯ: ಬೆಳಿಗ್ಗೆ 8 – ಸಂಜೆ 7", clear: "✓ ಚುಕ್ತಾ",
+      noneDue: "ಇವತ್ತು ಯಾರದ್ದೂ ತಾರೀಖು ಇಲ್ಲ.", voice: "▶ ಧ್ವನಿ", waShort: "WhatsApp ಕಳಿಸಿ", noPhone: "ಫೋನ್ ನಂಬರ್ ಇಲ್ಲ",
+      noConsent: "ಗ್ರಾಹಕರ ಒಪ್ಪಿಗೆ ಇಲ್ಲ", sendHours: "ಬೆಳಿಗ್ಗೆ 8 – ಸಂಜೆ 7 ಕಳಿಸಿ", voiceNote: "⬇ ವಾಯ್ಸ್ ನೋಟ್", owes: "ಬಾಕಿ", advance: "ಮುಂಗಡ",
+      offline: "ಸರ್ವರ್ ಸಿಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ನೋಡಿ ಅಥವಾ ಪೇಜ್ ಮತ್ತೆ ತೆರೆಯಿರಿ.", settled: "ಲೆಕ್ಕ ಚುಕ್ತಾ ✓", saidYesAt: "ಹೌದು ಅಂದದ್ದು", heardAs: "ಕೇಳಿದ್ದು", resetFailed: "Reset ಆಗಲಿಲ್ಲ",
+      modeSpeechOn: "ಧ್ವನಿ: Sarvam (ಕನ್ನಡ, हिन्दी, English…)", modeSpeechOff: "ಬ್ರೌಸರ್ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ",
+      modeAiOn: "ಅರ್ಥ: AI ({p}) + ನಿಯಮ", modeAiOff: "ನಿಯಮ ಮಾತ್ರ (Kannada/Hindi/Hinglish/Marathi/English)", keyNotSet: "key not set",
+      locale: "kn-IN", speechLang: "kn-IN",
+    },
   };
 
   let lang = "hi";
-  try { lang = localStorage.getItem("khata-ui") === "en" ? "en" : "hi"; } catch (e) { /* private mode: default Hindi */ }
+  const LANGS = ["hi", "en", "kn"];
+  try { const saved = localStorage.getItem("khata-ui"); lang = LANGS.includes(saved) ? saved : "hi"; } catch (e) { /* private mode: default Hindi */ }
 
   const I18N = {
     get lang() { return lang; },
@@ -67,7 +94,7 @@
       return s;
     },
     set(next) {
-      lang = next === "en" ? "en" : "hi";
+      lang = LANGS.includes(next) ? next : "hi";
       try { localStorage.setItem("khata-ui", lang); } catch (e) { /* ignore */ }
       I18N.apply();
     },

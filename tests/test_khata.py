@@ -457,3 +457,32 @@ def test_kannada_payment_and_questions():
 def test_kannada_due_date():
     monday = parser.parse_due("ರಮೇಶ್‌ಗೆ ನೂರು ಸಾಲ, ಸೋಮವಾರ ಕೊಡ್ತಾರೆ", today=date(2026, 12, 12))
     assert monday == "2026-12-14"
+
+
+def test_kannada_screen_hints_kannada_speech(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main, speech
+    seen = {}
+    async def fake(audio, filename, content_type, language_code="unknown"):
+        seen["hint"] = language_code
+        return {"transcript": "ರಮೇಶ್‌ಗೆ ಇನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ ಸಾಲ", "language_code": "kn-IN"}
+    monkeypatch.setattr(speech, "transcribe", fake)
+    client = TestClient(main.app)
+    r = client.post("/api/khata/turn", data={"session": "kn-ui", "ui_lang": "kn-IN"},
+                    files={"audio": ("a.webm", b"x" * 4000, "audio/webm")}).json()
+    assert seen["hint"] == "kn-IN" and "ಬರೆಯಲಾ" in r["reply"]
+    client.post("/api/khata/turn", data={"session": "hi-ui", "ui_lang": "hi-IN"},
+                files={"audio": ("a.webm", b"x" * 4000, "audio/webm")})
+    assert seen["hint"] == "unknown"
+
+
+def test_fresh_kannada_screen_session_replies_in_kannada():
+    khata.prefer_language("kn-fresh", "kn-IN")
+    out = asyncio.run(khata.handle("kn-fresh", "xyz"))
+    assert "ಅರ್ಥ ಆಗಲಿಲ್ಲ" in out["reply"]
+
+
+@pytest.mark.parametrize("heard", ["ರಮೇಶ್ಗೆ 250 ರೂಪಾಯಿ ಸಾಲಾ.", "ಮೋಹಾಂಗೆ 100 ರೂಪಾಯಿ ಉಡ್ರಿ.", "ರಮೇಶ್ಗೆ 250 ರೂಪಾಯಿ ಸಾಲ."])
+def test_kannada_speech_to_text_spelling_variants(heard):
+    # what Sarvam actually wrote for a non-native speaker reading the Roman line
+    assert parser.entry_type(heard) == "udhaar" and parser.parse_amount(heard) in (100, 250)

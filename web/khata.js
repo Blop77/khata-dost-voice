@@ -3,7 +3,8 @@ const $ = (id) => document.getElementById(id);
 const SESSION = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now() + Math.random());
 const BCP = { "hi-IN": "hi-IN", "mr-IN": "mr-IN", "en-IN": "en-IN", "kn-IN": "kn-IN" };
 let config = { speech: false, llm: null };
-let state = { lang: (window.I18N && window.I18N.lang === "en") ? "en-IN" : "hi-IN", awaiting: null, busy: false };
+const UI_CODE = { hi: "hi-IN", en: "en-IN", kn: "kn-IN" };  // screen language -> reply/speech language
+let state = { lang: UI_CODE[window.I18N && window.I18N.lang] || "hi-IN", awaiting: null, busy: false };
 let rec = null; // active recording
 const I = window.I18N || { lang: "hi", t: (k) => k, set() {}, apply() {} };
 const t = (k, v) => I.t(k, v);
@@ -149,7 +150,7 @@ async function sendTurn(form) {
   $("mic").classList.add("busy");
   setStatus(t("thinking"));
   form.append("session", SESSION_ID);
-  form.append("ui_lang", I.lang === "en" ? "en-IN" : "hi-IN");
+  form.append("ui_lang", UI_CODE[I.lang] || "hi-IN");
   try {
     const res = await fetch("/api/khata/turn", { method: "POST", body: form });
     let data;
@@ -367,7 +368,7 @@ function switchLang(next) {
   if (next === I.lang) return;
   I.set(next);
   SESSION_ID = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now() + Math.random());
-  state.lang = next === "en" ? "en-IN" : "hi-IN";
+  state.lang = UI_CODE[next] || "hi-IN";
   $("draft").hidden = true;
   $("optionsBox").hidden = true;
   $("heard").textContent = "";

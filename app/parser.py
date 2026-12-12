@@ -178,7 +178,7 @@ UDHAAR = ["udhaar", "udhar", "udhari", "उधार", "उधारी", "credi
           "baad mein degi", "बाद में देगी", "baad mein de dega", "baad mein chuka dega", "baad me chuka dega",
           "बाद में चुका देगा", "नेले", "नेला",
           # Kannada: ಸಾಲ / ಉದ್ರಿ = credit, "took goods", "will give later"
-          "ಸಾಲ", "saala", "ಸಾಲವಾಗಿ", "ಸಾಲಕ್ಕೆ", "ಉದ್ರಿ", "udri", "ಉಧಾರ್", "ಬಾಕಿ ಬರೆ", "baaki bare", "ತಗೊಂಡರು", "ತಗೊಂಡ್ರು",
+          "ಸಾಲ", "ಸಾಲಾ", "saala", "ಸಾಲವಾಗಿ", "ಸಾಲಕ್ಕೆ", "ಉದ್ರಿ", "ಉಡ್ರಿ", "ಉದರಿ", "udri", "udari", "ಉಧಾರ್", "ಬಾಕಿ ಬರೆ", "baaki bare", "ತಗೊಂಡರು", "ತಗೊಂಡ್ರು",
           "tagondru", "ತೆಗೆದುಕೊಂಡರು", "ಆಮೇಲೆ ಕೊಡ್ತಾರೆ", "ಆಮೇಲೆ ಕೊಡುತ್ತಾರೆ", "amele kodtare"]
 # Explicit payment words win over everything.
 JAMA = ["jama", "जमा", "paid", "payment", "लौटाए", "lautaye", "chukaya", "चुकाया", "wapas", "वापस", "mile", "मिले",

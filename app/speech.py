@@ -21,8 +21,8 @@ def speech_enabled() -> bool:
     return _key() is not None
 
 
-async def transcribe(audio: bytes, filename: str, content_type: str) -> dict:
-    """Returns {"transcript": str, "language_code": str | None}. Auto-detects the language."""
+async def transcribe(audio: bytes, filename: str, content_type: str, language_code: str = "unknown") -> dict:
+    """Returns {"transcript": str, "language_code": str | None}. Auto-detects the language unless one is given."""
     if not _key():
         raise RuntimeError("SARVAM_API_KEY not set - type your message instead, or add a key to .env")
     # Chrome labels recordings "audio/webm;codecs=opus"; Sarvam rejects the ";codecs=" part, so send the bare type.
@@ -34,7 +34,7 @@ async def transcribe(audio: bytes, filename: str, content_type: str) -> dict:
             files={"file": (filename, audio, content_type)},
             data={
                 "model": os.getenv("SARVAM_STT_MODEL", "saaras:v4"),
-                "language_code": "unknown",
+                "language_code": language_code or "unknown",
             },
         )
     r.raise_for_status()

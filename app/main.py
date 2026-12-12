@@ -132,7 +132,10 @@ async def khata_turn(
         if len(data) < 1500:  # a tap with no speech
             return {**khata.session_reply(session, "not_heard"), "transcript": ""}
         try:
-            stt = await speech.transcribe(data, audio.filename or "audio.webm", audio.content_type or "audio/webm")
+            # The ಕನ್ನಡ screen tells speech-to-text to expect Kannada: auto-detect often misses it, especially
+            # from someone who doesn't speak it natively. Hindi/English screens keep auto-detect for mixed speech.
+            hint = "kn-IN" if ui_lang == "kn-IN" else "unknown"
+            stt = await speech.transcribe(data, audio.filename or "audio.webm", audio.content_type or "audio/webm", hint)
         except RuntimeError as e:
             raise HTTPException(400, str(e))
         except Exception as e:
