@@ -278,6 +278,23 @@ def merge(rules: dict, ai: dict | None) -> dict:
     return out
 
 
+def trace(rules: dict, ai: dict | None, merged: dict) -> dict:
+    """What each reader understood and how they were combined: shown on screen as "How it decided"."""
+    fields = ("intent", "customer_name", "entry_type", "amount_rupees")
+    brief = lambda d: {k: d.get(k) for k in fields} if d else None
+    differ = []
+    if ai:
+        if rules.get("amount_rupees") and ai.get("amount_rupees") and rules["amount_rupees"] != ai["amount_rupees"]:
+            differ.append("amount")
+        if rules.get("entry_type") and ai.get("entry_type") and rules["entry_type"] != ai["entry_type"]:
+            differ.append("type")
+        r_name, a_name = rules.get("customer_name"), ai.get("customer_name")
+        if r_name and a_name and ledger.name_key(r_name) != ledger.name_key(clean_name(a_name) or ""):
+            differ.append("name")
+    return {"rules": brief(rules), "ai": brief(ai), "used": brief(merged), "differ": differ,
+            "asked_amount": bool(merged.get("amount_conflict")), "item_fixes": merged.get("item_fixes") or []}
+
+
 # --- the conversation ---------------------------------------------------------------------
 
 def _reply(sess: dict, text: str, **extra) -> dict:
@@ -405,7 +422,7 @@ async def handle(sid: str, text: str, language_code: str | None = None) -> dict:
         # which tends to call Roman-script Hinglish ("is mahine kitna jama hua") English.
         sess["lang"] = lang_of(language_code or guess)
     lang, awaiting = sess["lang"], sess.get("awaiting")
-    meta = {"source": u["source"], "item_fixes": u.get("item_fixes") or [], "heard": text}
+    meta = {"source": u["source"], "item_fixes": u.get("item_fixes") or [], "heard": text, "trace": trace(rules, ai, u)}
 
     # A different customer's name means a brand-new entry: never carry the old draft's items or amount over.
     draft = sess.get("draft")

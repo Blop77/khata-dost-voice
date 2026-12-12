@@ -182,11 +182,43 @@ function sendText(text) {
 }
 
 // ---------- rendering ----------
+// "How it decided": what the rule reader and the AI each understood, and how the app combined them.
+function readingText(r) {
+  if (!r) return "";
+  const parts = [r.intent];
+  if (r.customer_name) parts.push(r.customer_name);
+  if (r.entry_type) parts.push(r.entry_type === "jama" ? t("jama") : t("udhaar"));
+  if (r.amount_rupees) parts.push(rupees(r.amount_rupees));
+  return parts.join(" · ");
+}
+function renderHow(d) {
+  const box = $("how"), tr = d.trace;
+  if (!tr) { box.hidden = true; return; }
+  const dl = $("howBody");
+  dl.innerHTML = "";
+  const row = (k, v, cls) => { dl.append(el("dt", "", k)); dl.append(el("dd", cls || "", v)); };
+  if (d.transcript || d.heard) row(t("howHeard"), `"${d.transcript || d.heard}"`);
+  row(t("howRules"), readingText(tr.rules) || t("howNothing"));
+  row(t("howAi"), tr.ai ? readingText(tr.ai) : t("howAiOff"), tr.ai ? "" : "faint");
+  const names = { amount: t("fAmount"), type: t("fType"), name: t("fName") };
+  let result;
+  if (tr.differ && tr.differ.length) result = t("howDiffer", { f: tr.differ.map((f) => names[f] || f).join(", ") });
+  else if (tr.ai && d.awaiting === "confirm") result = t("howAgree");
+  else if (!tr.ai) result = t("howRulesOnly");
+  else result = "✅ " + readingText(tr.used);
+  row(t("howResult"), result, tr.differ && tr.differ.length ? "warn" : "ok");
+  for (const f of tr.item_fixes || []) row("🔁", f);
+  if (d.timing_ms) row(t("howTime"), `${(d.timing_ms.total / 1000).toFixed(1)} s` +
+                       (d.timing_ms.speech_to_text ? ` (${t("howHeard").toLowerCase()} ${(d.timing_ms.speech_to_text / 1000).toFixed(1)} s)` : ""));
+  box.hidden = false;
+}
+
 function render(d) {
   state.lang = d.lang || state.lang;
   state.awaiting = d.awaiting;
   Motion.say($("botSays"), d.reply);
   $("heard").textContent = d.transcript ? `${t("youSaid")}: "${d.transcript}"` : "";
+  renderHow(d);
 
   const draft = d.draft;
   const card = $("draft");

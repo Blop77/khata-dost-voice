@@ -26,6 +26,9 @@
       offline: "सर्वर से कनेक्शन नहीं हुआ। इंटरनेट देखें या पेज फिर से खोलें।", settled: "हिसाब साफ़ ✓", saidYesAt: "हाँ कहा", heardAs: "सुना था", resetFailed: "Reset नहीं हुआ",
       modeSpeechOn: "आवाज़: Sarvam (हिन्दी, ಕನ್ನಡ, मराठी, Hinglish…)", modeSpeechOff: "ब्राउज़र की आवाज़ पहचान",
       modeAiOn: "समझ: AI ({p}) + नियम", modeAiOff: "सिर्फ़ नियम (Hindi/Hinglish/Kannada/Marathi/English)", keyNotSet: "key not set",
+      howTitle: "कैसे समझा · How it decided", howHeard: "सुना", howRules: "नियमों ने पढ़ा", howAi: "AI ने पढ़ा", howResult: "नतीजा",
+      howAgree: "✅ दोनों एक मत, आपके \"हाँ\" का इंतज़ार", howDiffer: "⚠️ अलग राय ({f}), इसलिए आपसे पूछा", howAiOff: "AI बंद (key नहीं), सिर्फ़ नियम",
+      howRulesOnly: "सिर्फ़ नियमों से", howNothing: "कुछ समझ नहीं आया", howTime: "समय", fAmount: "रकम", fType: "उधार/जमा", fName: "नाम",
       locale: "hi-IN", speechLang: "hi-IN",
     },
     en: {
@@ -52,6 +55,9 @@
       offline: "Can't reach the server. Check the connection or reopen the page.", settled: "All settled ✓", saidYesAt: "Said yes", heardAs: "Heard", resetFailed: "Reset failed",
       modeSpeechOn: "Voice: Sarvam (Hindi, ಕನ್ನಡ, Marathi, English…)", modeSpeechOff: "browser speech recognition",
       modeAiOn: "Understanding: AI ({p}) + rules", modeAiOff: "rules only (Hindi/Hinglish/Kannada/Marathi/English)", keyNotSet: "key not set",
+      howTitle: "How it decided", howHeard: "Heard", howRules: "Rules read", howAi: "AI read", howResult: "Result",
+      howAgree: "✅ Both agree; waiting for your \"yes\"", howDiffer: "⚠️ They differ on {f}, so it asked you", howAiOff: "AI off (no key), rules only",
+      howRulesOnly: "Rules only", howNothing: "Nothing understood", howTime: "Time", fAmount: "amount", fType: "credit/paid", fName: "name",
       locale: "en-IN", speechLang: "en-IN",
     },
     kn: {
@@ -78,6 +84,9 @@
       offline: "ಸರ್ವರ್ ಸಿಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ನೋಡಿ ಅಥವಾ ಪೇಜ್ ಮತ್ತೆ ತೆರೆಯಿರಿ.", settled: "ಲೆಕ್ಕ ಚುಕ್ತಾ ✓", saidYesAt: "ಹೌದು ಅಂದದ್ದು", heardAs: "ಕೇಳಿದ್ದು", resetFailed: "Reset ಆಗಲಿಲ್ಲ",
       modeSpeechOn: "ಧ್ವನಿ: Sarvam (ಕನ್ನಡ, हिन्दी, English…)", modeSpeechOff: "ಬ್ರೌಸರ್ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ",
       modeAiOn: "ಅರ್ಥ: AI ({p}) + ನಿಯಮ", modeAiOff: "ನಿಯಮ ಮಾತ್ರ (Kannada/Hindi/Hinglish/Marathi/English)", keyNotSet: "key not set",
+      howTitle: "ಹೇಗೆ ಅರ್ಥ ಮಾಡಿಕೊಂಡಿತು · How it decided", howHeard: "ಕೇಳಿದ್ದು", howRules: "ನಿಯಮಗಳು ಓದಿದ್ದು", howAi: "AI ಓದಿದ್ದು", howResult: "ಫಲಿತಾಂಶ",
+      howAgree: "✅ ಎರಡೂ ಒಪ್ಪಿವೆ; ನಿಮ್ಮ \"ಹೌದು\" ಗೆ ಕಾಯುತ್ತಿದೆ", howDiffer: "⚠️ {f} ಬೇರೆ ಬೇರೆ, ಹಾಗಾಗಿ ನಿಮ್ಮನ್ನು ಕೇಳಿತು", howAiOff: "AI ಆಫ್ (key ಇಲ್ಲ), ನಿಯಮ ಮಾತ್ರ",
+      howRulesOnly: "ನಿಯಮ ಮಾತ್ರ", howNothing: "ಏನೂ ಅರ್ಥವಾಗಲಿಲ್ಲ", howTime: "ಸಮಯ", fAmount: "ಮೊತ್ತ", fType: "ಸಾಲ/ಜಮಾ", fName: "ಹೆಸರು",
       locale: "kn-IN", speechLang: "kn-IN",
     },
   };

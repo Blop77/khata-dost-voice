@@ -486,3 +486,36 @@ def test_fresh_kannada_screen_session_replies_in_kannada():
 def test_kannada_speech_to_text_spelling_variants(heard):
     # what Sarvam actually wrote for a non-native speaker reading the Roman line
     assert parser.entry_type(heard) == "udhaar" and parser.parse_amount(heard) in (100, 250)
+
+
+# --- "How it decided" trace ----------------------------------------------------------------
+
+def test_trace_without_ai_shows_the_rule_reading():
+    out = say("Ramesh ko dhai sau ka udhaar", sid="tr1")
+    t = out["trace"]
+    assert t["ai"] is None and t["rules"]["amount_rupees"] == 250 and t["rules"]["entry_type"] == "udhaar"
+    assert t["used"]["amount_rupees"] == 250 and t["differ"] == [] and not t["asked_amount"]
+
+
+def test_trace_shows_when_rules_and_ai_disagree(monkeypatch):
+    async def fake(sess, text):
+        rules = parser.understand(text, has_draft=bool(sess.get("draft")))
+        ai = {"intent": "entry", "customer_name": "Ramesh", "entry_type": "udhaar", "amount_rupees": 60,
+              "items": None, "due_date": None, "period": None, "language": "hi-IN"}
+        return rules, ai
+    monkeypatch.setattr(khata, "understand", fake)
+    out = say("Ramesh ko saat rupaye udhaar", sid="tr2")
+    t = out["trace"]
+    assert t["rules"]["amount_rupees"] == 7 and t["ai"]["amount_rupees"] == 60
+    assert t["differ"] == ["amount"] and t["asked_amount"] and out["awaiting"] == "amount_check"
+
+
+def test_trace_agrees_across_scripts(monkeypatch):
+    async def fake(sess, text):
+        rules = parser.understand(text)
+        ai = {"intent": "entry", "customer_name": "Ramesh", "entry_type": "udhaar", "amount_rupees": 250,
+              "items": None, "due_date": None, "period": None, "language": "kn-IN"}
+        return rules, ai
+    monkeypatch.setattr(khata, "understand", fake)
+    t = say("ರಮೇಶ್‌ಗೆ ಇನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ ಸಾಲ", sid="tr3")["trace"]
+    assert t["differ"] == [] and t["rules"]["customer_name"] == "ರಮೇಶ್" and t["ai"]["customer_name"] == "Ramesh"

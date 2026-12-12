@@ -173,3 +173,11 @@ h3 { font-size: 15px; margin: 0 0 6px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* "How it decided": the two readers and how they were combined */
+.how { margin: 12px 0 0; border: 1px solid var(--line-2); border-radius: 12px; padding: 8px 12px; background: rgba(255,255,255,.025); font-size: 13px; }
+.how summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.how dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0 2px; }
+.how dt { color: var(--faint); }
+.how dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.how dd.ok { color: #4ade80; } .how dd.warn { color: #fbbf24; } .how dd.faint { color: var(--faint); }
