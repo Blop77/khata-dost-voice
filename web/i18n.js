@@ -24,8 +24,8 @@
       noneDue: "आज किसी की तारीख़ नहीं है।", voice: "▶ आवाज़", waShort: "WhatsApp भेजें", noPhone: "फ़ोन नंबर नहीं",
       noConsent: "ग्राहक की हाँ नहीं", sendHours: "सुबह 8 – शाम 7 भेजें", voiceNote: "⬇ वॉइस नोट", owes: "बाकी", advance: "आगाऊ",
       offline: "सर्वर से कनेक्शन नहीं हुआ। इंटरनेट देखें या पेज फिर से खोलें।", settled: "हिसाब साफ़ ✓", saidYesAt: "हाँ कहा", heardAs: "सुना था", resetFailed: "Reset नहीं हुआ",
-      modeSpeechOn: "आवाज़: Sarvam (हिन्दी, मराठी, Hinglish…)", modeSpeechOff: "ब्राउज़र की आवाज़ पहचान",
-      modeAiOn: "समझ: AI ({p}) + नियम", modeAiOff: "सिर्फ़ नियम (Hindi/Hinglish/Marathi/English)", keyNotSet: "key not set",
+      modeSpeechOn: "आवाज़: Sarvam (हिन्दी, ಕನ್ನಡ, मराठी, Hinglish…)", modeSpeechOff: "ब्राउज़र की आवाज़ पहचान",
+      modeAiOn: "समझ: AI ({p}) + नियम", modeAiOff: "सिर्फ़ नियम (Hindi/Hinglish/Kannada/Marathi/English)", keyNotSet: "key not set",
       locale: "hi-IN", speechLang: "hi-IN",
     },
     en: {
@@ -50,8 +50,8 @@
       noneDue: "Nobody is due today.", voice: "▶ Voice", waShort: "Send WhatsApp", noPhone: "No phone number",
       noConsent: "No customer consent", sendHours: "Send 8 am – 7 pm", voiceNote: "⬇ Voice note", owes: "Owes", advance: "Advance",
       offline: "Can't reach the server. Check the connection or reopen the page.", settled: "All settled ✓", saidYesAt: "Said yes", heardAs: "Heard", resetFailed: "Reset failed",
-      modeSpeechOn: "Voice: Sarvam (Hindi, Marathi, English…)", modeSpeechOff: "browser speech recognition",
-      modeAiOn: "Understanding: AI ({p}) + rules", modeAiOff: "rules only (Hindi/Hinglish/Marathi/English)", keyNotSet: "key not set",
+      modeSpeechOn: "Voice: Sarvam (Hindi, ಕನ್ನಡ, Marathi, English…)", modeSpeechOff: "browser speech recognition",
+      modeAiOn: "Understanding: AI ({p}) + rules", modeAiOff: "rules only (Hindi/Hinglish/Kannada/Marathi/English)", keyNotSet: "key not set",
       locale: "en-IN", speechLang: "en-IN",
     },
   };
