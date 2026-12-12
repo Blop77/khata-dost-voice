@@ -388,3 +388,72 @@ def test_ai_unclear_does_not_drop_a_clear_name_and_amount():
           "items": None, "due_date": None, "period": None, "language": "hi-IN"}
     assert khata.merge(rules, ai)["intent"] == "entry"
     assert khata.merge({**rules, "intent": "unclear", "amount_rupees": None, "customer_name": None}, ai)["intent"] == "unclear"
+
+
+# --- Kannada -----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text,amount", [
+    ("ರಮೇಶ್‌ಗೆ ಇನ್ನೂರು ಐವತ್ತು ರೂಪಾಯಿ ಸಾಲ", 250), ("ಇನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ", 250), ("ಎರಡೂವರೆ ನೂರು ರೂಪಾಯಿ ಸಾಲ", 250),
+    ("ಮುನ್ನೂರು ಕಟ್ಟಿದರು", 300), ("ನಾನೂರು ರೂಪಾಯಿ", 400), ("ಐನೂರು ಉದ್ರಿ", 500), ("ಒಂದು ಸಾವಿರ ಐನೂರು ಸಾಲ", 1500),
+    ("ಎರಡೂವರೆ ಸಾವಿರ ಸಾಲ", 2500), ("ನೂರ ಐವತ್ತು ರೂಪಾಯಿ", 150), ("Rameshge innooru aivattu saala", 250),
+])
+def test_kannada_amounts(text, amount):
+    assert parser.parse_amount(text) == amount
+
+
+@pytest.mark.parametrize("text,etype", [
+    ("ರಮೇಶ್‌ಗೆ ಇನ್ನೂರು ಸಾಲ", "udhaar"), ("ಮೋಹನ್‌ಗೆ ನೂರು ರೂಪಾಯಿ ಉದ್ರಿ", "udhaar"),
+    ("ಸುನೀತಾ ಮುನ್ನೂರು ಕಟ್ಟಿದರು", "jama"), ("ಸುನೀತಾ ಮುನ್ನೂರು ಕೊಟ್ಟರು", "jama"), ("ರಮೇಶ್‌ಗೆ ಮುನ್ನೂರು ಕೊಟ್ಟೆ", "udhaar"),
+    ("ರಮೇಶ್ ಸಾಮಾನು ತಗೊಂಡರು ನೂರು ರೂಪಾಯಿ", "udhaar"),
+])
+def test_kannada_entry_type(text, etype):
+    assert parser.entry_type(text) == etype
+
+
+@pytest.mark.parametrize("text,name", [
+    ("ರಮೇಶ್‌ಗೆ ಇನ್ನೂರು ಐವತ್ತು ರೂಪಾಯಿ ಸಾಲ", "ರಮೇಶ್"), ("ಸುನೀತಾಗೆ ನೂರು ಸಾಲ", "ಸುನೀತಾ"), ("ರಮೇಶನಿಗೆ ನೂರು ಸಾಲ", "ರಮೇಶ"),
+    ("ಸುನೀತಾ ಮುನ್ನೂರು ಕಟ್ಟಿದರು", "ಸುನೀತಾ"), ("ಸುನೀತಾ ಅವರು ಮುನ್ನೂರು ಕಟ್ಟಿದರು", "ಸುನೀತಾ"), ("Rameshge innooru saala", "Ramesh"),
+])
+def test_kannada_names(text, name):
+    assert parser.parse_name(text) == name
+
+
+def test_kannada_names_match_existing_customers():
+    assert [c["name"] for c in ledger.find_customers("ರಮೇಶ್")] == ["Ramesh"]
+    assert [c["name"] for c in ledger.find_customers("ಸುನೀತಾ")] == ["Sunita"]
+
+
+def test_kannada_language_detection_and_yes_no():
+    assert parser.script_language("ರಮೇಶ್‌ಗೆ ಇನ್ನೂರು ಸಾಲ") == "kn-IN"
+    assert parser.script_language("Rameshge innooru saala") == "kn-IN"
+    assert parser.script_language("Ramesh la don she udhaar") == "mr-IN"
+    assert parser.is_yes("ಹೌದು") and parser.is_yes("ಸರಿ") and parser.is_yes("houdu")
+    assert parser.is_no("ಇಲ್ಲ") and not parser.is_yes("ಇಲ್ಲ")
+
+
+def test_kannada_conversation_save_and_correct():
+    out = say("ರಮೇಶ್‌ಗೆ ಇನ್ನೂರು ಐವತ್ತು ರೂಪಾಯಿ ಸಾಲ", sid="kn1")
+    assert out["draft"]["name"] == "Ramesh" and out["draft"]["amount"] == 250 and out["awaiting"] == "confirm"
+    assert "ಬರೆಯಲಾ" in out["reply"] and "250" in out["reply"]
+    out = say("ಇಲ್ಲ, ಮುನ್ನೂರು", sid="kn1")
+    assert out["draft"]["amount"] == 300 and "ಬರೆಯಲಾ" in out["reply"]
+    out = say("ಹೌದು", sid="kn1")
+    assert out["draft"] is None and "ಬರೆದೆ" in out["reply"]
+    assert ledger.balance(ledger.find_customers("Ramesh")[0]["id"]) == 800
+
+
+def test_kannada_payment_and_questions():
+    out = say("ಸುನೀತಾ ಮುನ್ನೂರು ಕಟ್ಟಿದರು", sid="kn2")
+    assert out["draft"]["type"] == "jama" and out["draft"]["name"] == "Sunita"
+    assert "ಜಮಾ" in out["reply"]
+    out = say("ಯಾರ್ಯಾರು ಬಾಕಿ ಇದ್ದಾರೆ?", sid="kn3")
+    assert "ಬಾಕಿ" in out["reply"] and "Ramesh" in out["reply"]
+    assert parser.understand("ಈ ತಿಂಗಳು ಎಷ್ಟು ಜಮಾ ಆಯಿತು?")["intent"] == "summary_query"
+    assert parser.understand("ಈ ತಿಂಗಳು ಎಷ್ಟು ಜಮಾ ಆಯಿತು?")["period"] == "month"
+    assert parser.understand("ಇವತ್ತು ಯಾರಿಗೆ ನೆನಪಿಸಬೇಕು?")["intent"] == "reminders"
+    assert parser.understand("ಹಿಂದಿನ ಎಂಟ್ರಿ ತೆಗೆ")["intent"] == "undo"
+
+
+def test_kannada_due_date():
+    monday = parser.parse_due("ರಮೇಶ್‌ಗೆ ನೂರು ಸಾಲ, ಸೋಮವಾರ ಕೊಡ್ತಾರೆ", today=date(2026, 12, 12))
+    assert monday == "2026-12-14"

@@ -1,4 +1,4 @@
-"""Rule-based understanding of kirana ledger speech (Hindi, Hinglish, a little Marathi and English).
+"""Rule-based understanding of kirana ledger speech (Hindi, Hinglish, a little Marathi, Kannada and English).
 
 Runs with no API key. It is also a second opinion on the LLM: if the two disagree on an
 amount, the app asks the owner instead of guessing.
@@ -37,31 +37,56 @@ for _row in _HINDI_11_99.replace("\n", "").split("|"):
     UNITS.setdefault(_deva, int(_n))
 UNITS.update({"baarah": 12, "bara": 12, "pandra": 15, "pacchis": 25, "pachees": 25, "pachchees": 25, "pachpan": 55,
               "sattar": 70, "nabbe": 90, "pachattar": 75, "pachahattar": 75, "aadha": 0.5, "आधा": 0.5})
+# Kannada: 1-10, tens, and the hundreds, which are single words (ಇನ್ನೂರು = 200, ಮುನ್ನೂರು = 300 ...).
+# "ಇನ್ನೂರ ಐವತ್ತು" (200 + 50) uses the short form ending in -ರ, so list both.
+_KANNADA = """ಒಂದು ondu 1|ಎರಡು eradu 2|ಮೂರು mooru 3|ನಾಲ್ಕು naalku 4|ಐದು aidu 5|ಆರು aaru 6|ಏಳು elu 7|ಎಂಟು entu 8|
+ಒಂಬತ್ತು ombattu 9|ಹತ್ತು hattu 10|ಹನ್ನೊಂದು hannondu 11|ಹನ್ನೆರಡು hanneradu 12|ಹದಿನೈದು hadinaidu 15|ಇಪ್ಪತ್ತು ippattu 20|
+ಇಪ್ಪತ್ತೈದು ippattaidu 25|ಮೂವತ್ತು moovattu 30|ನಲವತ್ತು nalavattu 40|ಐವತ್ತು aivattu 50|ಅರವತ್ತು aravattu 60|
+ಎಪ್ಪತ್ತು eppattu 70|ಎಪ್ಪತ್ತೈದು eppattaidu 75|ಎಂಬತ್ತು embattu 80|ತೊಂಬತ್ತು tombattu 90|ನೂರ noora 100|
+ಇನ್ನೂರು innooru 200|ಇನ್ನೂರ innoora 200|ಮುನ್ನೂರು munnooru 300|ಮುನ್ನೂರ munnoora 300|ನಾನೂರು naanooru 400|
+ನಾನೂರ naanoora 400|ನಾಲ್ಕುನೂರು naalkunooru 400|ಐನೂರು ainooru 500|ಐನೂರ ainoora 500|ಆರುನೂರು aarunooru 600|
+ಏಳುನೂರು elunooru 700|ಎಂಟುನೂರು entunooru 800|ಒಂಬೈನೂರು ombainooru 900"""
+for _row in _KANNADA.replace("\n", "").split("|"):
+    _kn, _roman, _n = _row.split()
+    UNITS.setdefault(_kn, int(_n))
+    UNITS.setdefault(_roman, int(_n))
+UNITS.update({"innuru": 200, "munnuru": 300, "nanuru": 400, "ainuru": 500})
 
 SCALES = {"sau": 100, "सौ": 100, "hazaar": 1000, "hazar": 1000, "hajar": 1000, "हज़ार": 1000, "हजार": 1000,
-          "lakh": 100000, "लाख": 100000, "hundred": 100, "thousand": 1000}
+          "lakh": 100000, "लाख": 100000, "hundred": 100, "thousand": 1000,
+          "ನೂರು": 100, "nooru": 100, "nuru": 100, "ಸಾವಿರ": 1000, "ಸಾವಿರದ": 1000, "saavira": 1000, "savira": 1000,
+          "ಲಕ್ಷ": 100000, "laksha": 100000}
 # "dhai sau" = 250, "dedh hazaar" = 1500, "sawa sau" = 125, "paune do sau" = 175, "saadhe teen sau" = 350
 FRACTIONS = {"dhai": 2.5, "dhaai": 2.5, "ढाई": 2.5, "dedh": 1.5, "derh": 1.5, "डेढ़": 1.5, "डेढ": 1.5,
              "sawa": 1.25, "sava": 1.25, "सवा": 1.25, "adeech": 2.5, "अडीच": 2.5,
-             "deed": 1.5, "did": 1.5, "दीड": 1.5}
+             "deed": 1.5, "did": 1.5, "दीड": 1.5,
+             # Kannada "-ವರೆ" = and a half: ಎರಡೂವರೆ ನೂರು = 250
+             "ಒಂದೂವರೆ": 1.5, "onduvare": 1.5, "ondoovare": 1.5, "ಎರಡೂವರೆ": 2.5, "eraduvare": 2.5, "eradoovare": 2.5,
+             "ಮೂರೂವರೆ": 3.5, "mooruvare": 3.5}
 MODIFIERS = {"saadhe": 0.5, "sadhe": 0.5, "साढ़े": 0.5, "साढे": 0.5, "साडे": 0.5, "paune": -0.25, "पौने": -0.25}
 NOT_MONEY_AFTER = {"tarikh", "tareekh", "तारीख", "तारीख़", "din", "दिन", "mahine", "महीने", "hafte", "हफ्ते", "baje", "बजे",
-                   "saal", "साल", "minute", "मिनट", "ghante", "घंटे"}
+                   "saal", "साल", "minute", "मिनट", "ghante", "घंटे", "ತಾರೀಖು", "ದಿನ", "ತಿಂಗಳು", "ಗಂಟೆ"}
 # Marathi compounds such as "अडीचशे" (2.5 x 100) or "पाचशे" (5 x 100)
 MARATHI_SHE = re.compile(r"^(.+?)(?:शे|she)$")
 
 # Quantities of goods, not money: "aata 5 kilo", "2 packet chips"
 QTY_UNITS = {"kg", "kilo", "kilos", "किलो", "g", "gm", "gram", "ग्राम", "litre", "liter", "ltr", "l", "लीटर",
              "packet", "packets", "pkt", "पैकेट", "dozen", "darjan", "दर्जन", "piece", "pcs", "पीस", "bori", "बोरी",
-             "ml", "box", "dabba", "डिब्बा", "bottle", "botal", "बोतल"}
+             "ml", "box", "dabba", "डिब्बा", "bottle", "botal", "बोतल", "ಕೆಜಿ", "ಕಿಲೋ", "ಪ್ಯಾಕೆಟ್", "ಲೀಟರ್"}
 MONEY_MARKERS = {"rupaye", "rupees", "rupee", "rupay", "rs", "रुपये", "रुपए", "रूपये", "ka", "ki", "ke", "का", "की",
-                 "के", "udhaar", "udhar", "उधार", "jama", "जमा", "रुपयांचे", "रुपये", "चे"}
+                 "के", "udhaar", "udhar", "उधार", "jama", "जमा", "रुपयांचे", "रुपये", "चे", "ರೂಪಾಯಿ", "ರೂ", "rupayi",
+                 "ಸಾಲ", "saala", "ಜಮಾ"}
 
-TOKEN = re.compile(r"₹?\s?\d[\d,]*(?:\.\d+)?|(?:(?![।॥])[\wऀ-ॿ])+", re.UNICODE)  # "हाँ।" -> "हाँ"
+TOKEN = re.compile(r"₹?\s?\d[\d,]*(?:\.\d+)?|(?:(?![।॥])[\wऀ-ॿಀ-೿\u200c\u200d])+", re.UNICODE)  # "हाँ।" -> "हाँ"
+ZW = re.compile("[\u200c\u200d]")  # Kannada often writes "ರಮೇಶ್‌ಗೆ" with a zero-width joiner
+
+
+def raw_tokens(text: str) -> list[str]:
+    return [ZW.sub("", t) for t in TOKEN.findall(text)]
 
 
 def tokens(text: str) -> list[str]:
-    return [t.replace("₹", "").replace(",", "").strip().lower() for t in TOKEN.findall(text)]
+    return [t.replace("₹", "").replace(",", "").strip().lower() for t in raw_tokens(text)]
 
 
 def _word_value(tok: str) -> float | None:
@@ -151,14 +176,22 @@ def _has(text: str, words) -> bool:
 UDHAAR = ["udhaar", "udhar", "udhari", "उधार", "उधारी", "credit", "baaki likh", "likh lo", "khate me", "khate mein",
           "खाते में", "le gaya", "le gayi", "ले गया", "ले गई", "दिया उधार", "baad mein dega", "baad me dega", "बाद में देगा",
           "baad mein degi", "बाद में देगी", "baad mein de dega", "baad mein chuka dega", "baad me chuka dega",
-          "बाद में चुका देगा", "नेले", "नेला"]
+          "बाद में चुका देगा", "नेले", "नेला",
+          # Kannada: ಸಾಲ / ಉದ್ರಿ = credit, "took goods", "will give later"
+          "ಸಾಲ", "saala", "ಸಾಲವಾಗಿ", "ಸಾಲಕ್ಕೆ", "ಉದ್ರಿ", "udri", "ಉಧಾರ್", "ಬಾಕಿ ಬರೆ", "baaki bare", "ತಗೊಂಡರು", "ತಗೊಂಡ್ರು",
+          "tagondru", "ತೆಗೆದುಕೊಂಡರು", "ಆಮೇಲೆ ಕೊಡ್ತಾರೆ", "ಆಮೇಲೆ ಕೊಡುತ್ತಾರೆ", "amele kodtare"]
 # Explicit payment words win over everything.
 JAMA = ["jama", "जमा", "paid", "payment", "लौटाए", "lautaye", "chukaya", "चुकाया", "wapas", "वापस", "mile", "मिले",
-        "bhar diya", "भर दिया", "kam karo", "कम करो", "ghatao", "घटाओ", "kam kar do", "कम कर दो", "परत", "भरले"]
+        "bhar diya", "भर दिया", "kam karo", "कम करो", "ghatao", "घटाओ", "kam kar do", "कम कर दो", "परत", "भरले",
+        "ಜಮಾ", "ಕಟ್ಟಿದರು", "ಕಟ್ಟಿದ್ರು", "ಕಟ್ಟಿದ", "kattidru", "kattidaru", "ವಾಪಸ್", "ಪಾವತಿ", "ಹಿಂತಿರುಗಿಸಿದರು"]
 # Verbs whose meaning depends on direction: "Ramesh NE 200 diye" = paid you; "Ramesh KO 200 diye" = you gave credit.
-GAVE = ["de gaya", "de gayi", "दे गया", "दे गई", "diye", "दिए", "de diye", "दे दिए", "diya", "दिया", "दिले", "dile"]
+GAVE = ["de gaya", "de gayi", "दे गया", "दे गई", "diye", "दिए", "de diye", "दे दिए", "diya", "दिया", "दिले", "dile",
+        "ಕೊಟ್ಟ", "ಕೊಟ್ರು", "kottru", "kottaru", "kotru", "kotte"]
 TO_CUSTOMER = {"ko", "को", "la", "ला"}
 FROM_CUSTOMER = {"ne", "ने"}
+# Kannada dative "to X": ರಮೇಶ್‌ಗೆ, ಸುನೀತಾಗೆ, ರಮೇಶನಿಗೆ, Rameshge
+KN_DATIVE = re.compile(r"([ಀ-೿]{2,}?)(?:ನಿಗೆ|ಗೆ)")
+ROMAN_DATIVE = re.compile(r"([a-z]{3,}?)(?:ige|ge)")
 
 
 def entry_type(text: str) -> str | None:
@@ -172,40 +205,50 @@ def entry_type(text: str) -> str | None:
         toks = tokens(text)
         if any(t in FROM_CUSTOMER or re.fullmatch(r"[ऀ-ॿ]{2,}ने", t) for t in toks):
             return "jama"
-        if any(t in TO_CUSTOMER or re.fullmatch(r"[ऀ-ॿ]{2,}ला", t) for t in toks):
+        if any(t in TO_CUSTOMER or re.fullmatch(r"[ऀ-ॿ]{2,}ला", t) or (KN_DATIVE.fullmatch(t) and t not in STOP)
+               for t in toks):
             return "udhaar"
         return "jama"
     return None
 YES = ["haan", "han", "ha", "haa", "हाँ", "हां", "हा", "ok", "okay", "ओके", "theek", "thik", "ठीक", "sahi", "सही",
-       "likh do", "likho", "लिख दो", "लिखो", "yes", "ji", "जी", "ho", "हो", "बरोबर", "barobar", "save"]
-NO = ["nahi", "nahin", "नहीं", "नही", "na", "ना", "no", "galat", "गलत", "mat", "मत", "cancel", "रहने दो", "rehne do", "nako", "नको"]
+       "likh do", "likho", "लिख दो", "लिखो", "yes", "ji", "जी", "ho", "हो", "बरोबर", "barobar", "save",
+       "ಹೌದು", "houdu", "haudu", "ಸರಿ", "sari", "ಹಾ", "ಹಾಂ", "ಹೂಂ", "ಓಕೆ", "ಬರೆ", "ಬರೀರಿ", "ಬರಿ", "bari", "ಆಯ್ತು", "aaytu"]
+NO = ["nahi", "nahin", "नहीं", "नही", "na", "ना", "no", "galat", "गलत", "mat", "मत", "cancel", "रहने दो", "rehne do", "nako", "नको",
+      "ಇಲ್ಲ", "illa", "ಬೇಡ", "ಬೇಡಾ", "beda"]
 DUES = ["kis kis", "किस किस", "किस-किस", "kiska kiska", "sabka hisaab", "सबका हिसाब", "kaun kaun", "कौन कौन",
-        "list", "लिस्ट", "baaki hai", "बाकी है", "बाकी हैं", "who owes", "dues", "kitne log"]
+        "list", "लिस्ट", "baaki hai", "बाकी है", "बाकी हैं", "who owes", "dues", "kitne log",
+        "ಯಾರ್ಯಾರು", "yaaryaaru", "ಯಾರು ಯಾರು", "ಬಾಕಿ ಇದ್ದಾರೆ", "ಬಾಕಿ ಇದೆ", "baaki iddare", "ಯಾರು ಎಷ್ಟು"]
 CUSTOMER_QUERY = ["ka hisaab", "का हिसाब", "kitna baaki", "कितना बाकी", "kitne baaki", "कितने बाकी", "ka khata",
-                  "का खाता", "chi baki", "ची बाकी", "balance", "how much does", "owe me", "account of"]
+                  "का खाता", "chi baki", "ची बाकी", "balance", "how much does", "owe me", "account of",
+                  "ಎಷ್ಟು ಬಾಕಿ", "eshtu baaki", "ಲೆಕ್ಕ", "lekka"]
 UNDO = ["undo", "pichli entry", "पिछली entry", "पिछली एंट्री", "last entry", "galat entry", "गलत एंट्री", "hatao",
-        "हटाओ", "mita do", "मिटा दो", "delete"]
-REMIND = ["yaad dila", "याद दिला", "reminder", "रिमाइंडर", "message bhej", "मैसेज भेज", "sabko bhej", "सबको भेज", "remind"]
+        "हटाओ", "mita do", "मिटा दो", "delete", "ಹಿಂದಿನ ಎಂಟ್ರಿ", "ಕೊನೆಯ ಎಂಟ್ರಿ", "ಎಂಟ್ರಿ ತೆಗೆ", "ಎಂಟ್ರಿ ಅಳಿಸು",
+        "hindina entry", "entry tegi", "entry alisu"]
+REMIND = ["yaad dila", "याद दिला", "reminder", "रिमाइंडर", "message bhej", "मैसेज भेज", "sabko bhej", "सबको भेज", "remind",
+          "ನೆನಪಿಸ", "nenapisu", "ನೆನಪು ಮಾಡ", "ರಿಮೈಂಡರ್"]
 
 
 YES_WORDS = {"haan", "han", "ha", "haa", "haanji", "हाँ", "हां", "हा", "ok", "okay", "ओके", "theek", "thik", "ठीक", "hai", "है",
              "sahi", "सही", "likh", "likho", "लिख", "लिखो", "do", "दो", "lo", "लो", "yes", "ji", "जी", "बरोबर", "barobar",
-             "save", "karo", "करो", "kar", "कर", "bilkul", "बिल्कुल", "haanji", "lihi", "लिहा", "हो", "chalega", "चलेगा"}
+             "save", "karo", "करो", "kar", "कर", "bilkul", "बिल्कुल", "haanji", "lihi", "लिहा", "हो", "chalega", "चलेगा",
+             "ಹೌದು", "houdu", "haudu", "ಸರಿ", "sari", "ಹಾ", "ಹಾಂ", "ಹೂಂ", "ಓಕೆ", "ಬರೆ", "ಬರೀರಿ", "ಬರಿ", "bari", "ಆಯ್ತು", "aaytu"}
 
 
 # --- period totals ("how much did I receive this month?") ------------------------------------
 
 PERIODS = {
-    "today": ["aaj", "आज", "today"],
-    "week": ["is hafte", "इस हफ्ते", "इस हफ़्ते", "this week", "hafte mein", "हफ्ते में", "या आठवड्यात", "week"],
-    "month": ["is mahine", "इस महीने", "this month", "mahine mein", "महीने में", "या महिन्यात", "month"],
-    "all": ["ab tak", "अब तक", "so far", "total", "kul", "कुल", "आत्तापर्यंत"],
+    "today": ["aaj", "आज", "today", "ಇವತ್ತು", "ಇಂದು", "ivattu"],
+    "week": ["is hafte", "इस हफ्ते", "इस हफ़्ते", "this week", "hafte mein", "हफ्ते में", "या आठवड्यात", "week", "ಈ ವಾರ", "ee vaara"],
+    "month": ["is mahine", "इस महीने", "this month", "mahine mein", "महीने में", "या महिन्यात", "month", "ಈ ತಿಂಗಳು", "ee tingalu"],
+    "all": ["ab tak", "अब तक", "so far", "total", "kul", "कुल", "आत्तापर्यंत", "ಇಲ್ಲಿಯವರೆಗೆ", "ಒಟ್ಟು"],
 }
-ASK_WORDS = ["kitna", "kitne", "कितना", "कितने", "कितनी", "how much", "how many", "total", "kul", "कुल", "किती", "kiti"]
+ASK_WORDS = ["kitna", "kitne", "कितना", "कितने", "कितनी", "how much", "how many", "total", "kul", "कुल", "किती", "kiti",
+             "ಎಷ್ಟು", "eshtu"]
 RECEIVED = ["mila", "mile", "मिला", "मिले", "receive", "received", "collect", "collected", "aaya", "aaye", "आया", "आए",
-            "jama hua", "jama hue", "जमा हुआ", "जमा हुए", "वसूल", "vasool", "मिळाले", "got", "payment"]
+            "jama hua", "jama hue", "जमा हुआ", "जमा हुए", "वसूल", "vasool", "मिळाले", "got", "payment",
+            "ಬಂತು", "ಬಂದಿದೆ", "ಬಂದಿತು", "ಸಿಕ್ಕಿತು", "ಜಮಾ ಆಯಿತು", "ಜಮಾ ಆಯ್ತು", "bantu"]
 GIVEN = ["udhaar diya", "udhaar gaya", "उधार दिया", "उधार गया", "credit given", "gave credit", "given on credit",
-         "udhaar", "उधार", "credit"]
+         "udhaar", "उधार", "credit", "ಸಾಲ ಕೊಟ್ಟೆ", "ಸಾಲ ಕೊಟ್ಟಿದ್ದು", "ಸಾಲ", "saala"]
 
 
 def parse_summary(text: str) -> dict | None:
@@ -217,9 +260,9 @@ def parse_summary(text: str) -> dict | None:
     focus = "jama" if _has(text, RECEIVED) else ("udhaar" if _has(text, GIVEN) else None)
     if not period and not focus:
         return None
-    if "baaki" in low or "बाकी" in low or "owe" in low:
+    if "baaki" in low or "बाकी" in low or "ಬಾಕಿ" in low or "owe" in low:
         return None  # "kitna baaki hai" is about dues, not a period total
-    if period in (None, "all") and focus == "udhaar" and re.search(r" (hai|है|आहे) ", low):
+    if period in (None, "all") and focus == "udhaar" and re.search(r" (hai|है|आहे|ಇದೆ) ", low):
         return {"dues": True}  # "total kitna udhaar hai" = how much is owed right now
     return {"period": period or "month", "focus": focus}
 
@@ -246,9 +289,14 @@ STOP = set(UNITS) | set(SCALES) | set(FRACTIONS) | set(MODIFIERS) | QTY_UNITS | 
     "ji", "जी", "bhai", "भाई", "bhaiya", "भैया", "aaj", "आज", "kal", "कल", "abhi", "अभी", "mera", "मेरा", "likh",
     "लिख", "do", "दो", "la", "ला", "ना", "नी", "ni", "chi", "ची", "रुपये", "rupaye", "rs", "kya", "क्या",
     "kis", "किस", "kiska", "किसका", "kaun", "कौन", "paisa", "पैसा", "paise", "पैसे", "hisaab", "हिसाब", "sab", "सब",
-    "sabka", "सबका", "batao", "बताओ", "aaj", "kisko", "किसको", "entry", "एंट्री", "pichli", "पिछली"
+    "sabka", "सबका", "batao", "बताओ", "aaj", "kisko", "किसको", "entry", "एंट्री", "pichli", "पिछली",
+    # Kannada particles and question words
+    "ಗೆ", "ge", "ಅವರಿಗೆ", "avarige", "ಅವರು", "avaru", "ಅವರ", "avara", "ರೂಪಾಯಿ", "rupayi", "ರೂ", "ಬಾಕಿ", "ಇದೆ", "ಎಷ್ಟು",
+    "ಯಾರು", "ಯಾರ್ಯಾರು", "ಯಾರಿಗೆ", "ಯಾರ", "ಈ", "ಇವತ್ತು", "ಇಂದು", "ತಿಂಗಳು", "ವಾರ", "ಎಂಟ್ರಿ", "ಹಿಂದಿನ", "ಕೊನೆಯ", "ಆಮೇಲೆ",
+    "ಸಾಮಾನು", "ಹಣ", "ದುಡ್ಡು", "ನಾನು", "ಅವನು", "ಅವಳು"
 } | {w for w in YES + NO + UDHAAR + JAMA if " " not in w}
-NAME_AFTER = {"ko", "को", "ne", "ने", "ka", "का", "ki", "की", "ke", "के", "la", "ला", "ni", "नी", "chi", "ची", "से", "se"}
+NAME_AFTER = {"ko", "को", "ne", "ने", "ka", "का", "ki", "की", "ke", "के", "la", "ला", "ni", "नी", "chi", "ची", "से", "se",
+              "ಗೆ", "ge", "ಅವರಿಗೆ", "avarige", "ಅವರ", "avara"}
 
 
 # English words that are never customer names ("Give Priya 120", "How much does Ramesh owe?")
@@ -266,7 +314,7 @@ EN_STOP = {"give", "gave", "add", "write", "put", "please", "how", "much", "does
 
 HONORIFIC = {"bhai", "भाई", "bhaiya", "भैया", "ji", "जी", "didi", "दीदी", "seth", "सेठ", "sahab", "साहब", "saab", "aunty",
              "आंटी", "uncle", "अंकल", "chacha", "चाचा", "kaka", "काका", "tai", "ताई", "mausi", "मौसी", "bhabhi", "भाभी",
-             "dada", "दादा", "anna", "अण्णा", "madam", "मैडम"}
+             "dada", "दादा", "anna", "अण्णा", "madam", "मैडम", "ಅವರು", "avaru", "ಅಣ್ಣ", "ಅಕ್ಕ", "akka", "ಸಾರ್", "sir"}
 
 
 def _is_word(tok: str) -> bool:
@@ -277,7 +325,7 @@ def _is_word(tok: str) -> bool:
 def parse_name(text: str, has_draft: bool = False) -> str | None:
     """The customer is the word before ko/ne/ka ("Ramesh ko ...", "सुरेश ने ..."), skipping honorifics
     ("Ramesh bhai ko"), or a Marathi "-ला"/"-ने" suffix, or a bare leading name ("Ramesh 200 udhaar")."""
-    raw = TOKEN.findall(text)
+    raw = raw_tokens(text)
     toks = tokens(text)
     for i, tok in enumerate(toks[1:], start=1):
         if tok in NAME_AFTER:
@@ -302,11 +350,18 @@ def parse_name(text: str, has_draft: bool = False) -> str | None:
             m = re.fullmatch(r"([ऀ-ॿ]{2,})(?:ने|नी)()", tok)
         if m and tok not in STOP:
             return (m.group(1) or raw[i][:-2]).strip()
+        # Kannada dative "ರಮೇಶ್‌ಗೆ" / "Rameshge" = to Ramesh
+        k = KN_DATIVE.fullmatch(tok)
+        if k and tok not in STOP:
+            return k.group(1)
+        k = ROMAN_DATIVE.fullmatch(tok)
+        if k and i == 0 and tok not in STOP:
+            return raw[i][:len(k.group(1))]
     # A bare name: "Ramesh 200 udhaar", or a correction "nahi nahi, Suresh"
     content = [(raw[i], t) for i, t in enumerate(toks) if t not in NO and t not in HONORIFIC and t not in EN_STOP]
     if content and (money_talk or (has_draft and _has(text, NO)) or _has(text, CUSTOMER_QUERY)):
         word, tok = content[0]
-        if _is_word(tok) and not match_item(tok) and (word[:1].isupper() or re.match(r"[ऀ-ॿ]", word)
+        if _is_word(tok) and not match_item(tok) and (word[:1].isupper() or re.match(r"[ऀ-ॿಀ-೿]", word)
                                                        or (has_draft and len(content) == 1)):
             return word.strip(" ,.")
     return None
@@ -321,10 +376,10 @@ def count_entries(text: str) -> int:
 # --- dates -------------------------------------------------------------------------------
 
 WEEKDAYS = {
-    0: ["monday", "somvar", "सोमवार", "सोमवारी"], 1: ["tuesday", "mangalvar", "मंगलवार", "मंगळवारी"],
-    2: ["wednesday", "budhvar", "बुधवार", "बुधवारी"], 3: ["thursday", "guruvar", "गुरुवार", "गुरुवारी"],
-    4: ["friday", "shukravar", "शुक्रवार", "शुक्रवारी"], 5: ["saturday", "shanivar", "शनिवार", "शनिवारी"],
-    6: ["sunday", "ravivar", "इतवार", "रविवार", "रविवारी", "itvar"],
+    0: ["monday", "somvar", "सोमवार", "सोमवारी", "ಸೋಮವಾರ"], 1: ["tuesday", "mangalvar", "मंगलवार", "मंगळवारी", "ಮಂಗಳವಾರ"],
+    2: ["wednesday", "budhvar", "बुधवार", "बुधवारी", "ಬುಧವಾರ"], 3: ["thursday", "guruvar", "गुरुवार", "गुरुवारी", "ಗುರುವಾರ"],
+    4: ["friday", "shukravar", "शुक्रवार", "शुक्रवारी", "ಶುಕ್ರವಾರ"], 5: ["saturday", "shanivar", "शनिवार", "शनिवारी", "ಶನಿವಾರ"],
+    6: ["sunday", "ravivar", "इतवार", "रविवार", "रविवारी", "itvar", "ಭಾನುವಾರ"],
 }
 
 
@@ -350,7 +405,7 @@ def parse_due(text: str, today: date | None = None) -> str | None:
             return date(y, mo, 28).isoformat()
     if any(w in low for w in ["parso", "परसों"]):
         return (today + timedelta(days=2)).isoformat()
-    if re.search(r"\b(kal|tomorrow)\b|कल|उद्या", low) and any(w in low for w in ["tak", "तक", "dega", "देगा", "degi", "देगी", "dene", "पर्यंत"]):
+    if re.search(r"\b(kal|tomorrow|naale)\b|कल|उद्या|ನಾಳೆ", low) and any(w in low for w in ["tak", "तक", "dega", "देगा", "degi", "देगी", "dene", "पर्यंत", "ಒಳಗೆ", "ಕೊಡ್ತಾರೆ", "ಕೊಡುತ್ತಾರೆ", "kodtare"]):
         return (today + timedelta(days=1)).isoformat()
     if any(w in low for w in ["agle hafte", "अगले हफ्ते", "next week", "ek hafte", "एक हफ्ते"]):
         return (today + timedelta(days=7)).isoformat()
@@ -379,7 +434,9 @@ CATALOG = ["aata", "chawal", "daal", "cheeni", "chai patti", "tel", "doodh", "da
 CATALOG_HI = {"आटा": "aata", "चावल": "chawal", "दाल": "daal", "चीनी": "cheeni", "शक्कर": "cheeni", "तेल": "tel",
               "दूध": "doodh", "दही": "dahi", "घी": "ghee", "नमक": "namak", "बिस्कुट": "biscuit", "चिप्स": "chips",
               "मैगी": "maggi", "साबुन": "sabun", "अंडा": "anda", "अंडे": "anda", "ब्रेड": "bread", "चाय": "chai patti",
-              "पोहा": "poha", "बेसन": "besan", "मैदा": "maida", "नमकीन": "namkeen"}
+              "पोहा": "poha", "बेसन": "besan", "मैदा": "maida", "नमकीन": "namkeen",
+              "ಅಕ್ಕಿ": "chawal", "ಸಕ್ಕರೆ": "cheeni", "ಎಣ್ಣೆ": "tel", "ಹಾಲು": "doodh", "ಮೊಸರು": "dahi", "ಬೇಳೆ": "daal",
+              "ಹಿಟ್ಟು": "aata", "ಉಪ್ಪು": "namak", "ಬಿಸ್ಕತ್": "biscuit", "ಸೋಪು": "sabun", "ಮೊಟ್ಟೆ": "anda", "ಟೀ": "chai patti"}
 
 
 def match_item(word: str) -> tuple[str, bool] | None:
@@ -397,7 +454,7 @@ def match_item(word: str) -> tuple[str, bool] | None:
 
 def parse_items(text: str) -> tuple[str | None, list[str]]:
     """Returns ("aata 5 kilo, chips 2 packet", ["chicks -> chips"])."""
-    raw = TOKEN.findall(text)
+    raw = raw_tokens(text)
     toks = tokens(text)
     items, fixes, i = [], [], 0
     while i < len(toks):
@@ -465,7 +522,9 @@ def understand(text: str, has_draft: bool = False, today: date | None = None) ->
 
 
 def script_language(text: str) -> str:
-    """Guess the reply language from typed text: Marathi, Hindi (Devanagari or Roman Hinglish) or English."""
+    """Guess the reply language from typed text: Kannada, Marathi, Hindi (Devanagari or Roman Hinglish) or English."""
+    if re.search(r"[ಀ-೿]", text):
+        return "kn-IN"
     if re.search(r"[ऀ-ॿ]", text):
         end = r"(?=[\s,।.?!]|$)"  # Devanagari matras break \b, so mark word ends by hand
         if "ळ" in text:  # ळ is everyday Marathi (मिळाले, मंगळवार) and almost never Hindi
@@ -483,6 +542,12 @@ def script_language(text: str) -> str:
                 "kitna", "kitne", "kitni", "mahine", "hafte", "hua", "hue", "mila", "mile", "diya", "aaj", "paisa",
                 "paise", "batao", "kya", "mujhe", "maine", "kal", "abhi", "wala", "gaya", "kiya", "karo", "aur", "bhi",
                 "pichli", "pichla", "hatao", "hata", "mitao"]
+    # Roman Kannada ("Rameshge innooru saala") comes before Roman Marathi: "saala" also ends in "-la"
+    kn_words = {"saala", "udri", "houdu", "haudu", "illa", "beda", "eshtu", "kattidru", "kattidaru", "kottru", "kottaru",
+                "innooru", "munnooru", "naanooru", "ainooru", "nooru", "saavira", "aivattu", "ippattu", "ivattu",
+                "tingalu", "yaaryaaru", "lekka", "amele", "rupayi", "nenapisu"}
+    if any(w in kn_words for w in low.split()):
+        return "kn-IN"
     # Roman Marathi: "Rameshla", "lihu ka", "adeechshe". Hindi words that also end in "-la" don't count.
     hindi_la = {"mila", "wala", "wali", "chala", "kala", "pehla", "pahla", "gala", "bola", "khula", "mela", "sala",
                 "tala", "pala", "hila", "dila", "kila", "jala", "bhala", "akela", "thela", "kela", "dala", "nikla"}

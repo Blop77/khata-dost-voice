@@ -20,7 +20,7 @@ Open **http://localhost:8000**. It starts on a small labelled demo khata (Ramesh
 
 With no keys it still works end to end:
 - **Speak** in Chrome (it uses the browser's own speech recognition), or **type** in the box, or tap an example chip.
-- Understanding runs on the built-in rule parser (Hindi, Hinglish, basic Marathi).
+- Understanding runs on the built-in rule parser (Hindi, Hinglish, Kannada, basic Marathi).
 - Replies are spoken with the phone's or laptop's own voice.
 
 The top bar says which mode is active ("key not set" when a key is missing). CI starts this exact container with no keys on every push and checks that the main screen loads and that a typed Hindi entry is understood.
@@ -52,6 +52,7 @@ Without Docker: `pip install -r requirements.txt && uvicorn app.main:app --port 
 | इस महीने कितना जमा हुआ? / How much did I receive this month? | Speaks the totals received and given on credit today, this week, this month or so far (numbers from the ledger) |
 | पिछली entry हटाओ → हाँ | Asks first, then removes the last entry (kept for audit) |
 | रमेशला अडीचशे उधार | Marathi: "Ramesh, उधार 250 रुपये. लिहू का?" |
+| ರಮೇಶ್‌ಗೆ ಇನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ ಸಾಲ → ಹೌದು | Kannada: "Ramesh, ಸಾಲ 250 ರೂಪಾಯಿ. ಬರೆಯಲಾ?", then saved. ಸುನೀತಾ ಮುನ್ನೂರು ಕಟ್ಟಿದರು is a payment |
 
 **हिन्दी / EN switch** (top right) changes all screen text and the starting reply language. The app still answers in whatever language you speak, and English works without keys too ("Sunita paid 400", "Who owes me money?").
 
@@ -73,7 +74,7 @@ A ledger is money, so the design is built around not getting amounts wrong:
 
 - Reminders read as an **account statement from the shop**, not a collection notice. WhatsApp's policy bans debt collection.
 - They go only to customers whose consent is recorded **with a timestamp**, and only between **8 am and 7 pm**.
-- Each message is written in the customer's language (Hindi, Marathi or English) and ends with how to stop the messages. The owner turns consent off when a customer asks.
+- Each message is written in the customer's language (Hindi, Marathi, Kannada or English) and ends with how to stop the messages. The owner turns consent off when a customer asks.
 - On a public link, set `RESET_PIN` so visitors can't reset the demo khata. Public endpoints are rate-limited.
 - The only data stored is name, phone, language, amounts, items, due dates and the sentence that was heard. Audio is not stored.
 
@@ -81,9 +82,9 @@ A ledger is money, so the design is built around not getting amounts wrong:
 
 | Working end to end | Simulated or not built yet |
 |---|---|
-| Voice entry, read-back, spoken yes, corrections, undo, balances, dues, reminders (Hindi, Hinglish, Marathi, English) | Sending through the WhatsApp Business API. The prototype opens a WhatsApp share link and offers the voice note as an MP3 |
-| Customer receipts in the customer's language, consent log, 8 am–7 pm rule | Reply templates for languages beyond Hindi, Marathi and English |
-| Keyless mode, one-command Docker start, 90 automated tests, CI | Login, multiple shops or staff, offline queue, backups |
+| Voice entry, read-back, spoken yes, corrections, undo, balances, dues, reminders (Hindi, Hinglish, Marathi, Kannada, English) | Sending through the WhatsApp Business API. The prototype opens a WhatsApp share link and offers the voice note as an MP3 |
+| Customer receipts in the customer's language, consent log, 8 am–7 pm rule | Reply templates for languages beyond Hindi, Marathi, Kannada and English |
+| Keyless mode, one-command Docker start, 117 automated tests, CI | Login, multiple shops or staff, offline queue, backups |
 
 Demo customers are synthetic. The ledger is a single-shop SQLite file (`/data/khata.db` in Docker).
 

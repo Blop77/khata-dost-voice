@@ -1,7 +1,7 @@
 // Khata Dost front end: one tap to speak, read-back, then "haan" (heard automatically in hands-free mode).
 const $ = (id) => document.getElementById(id);
 const SESSION = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now() + Math.random());
-const BCP = { "hi-IN": "hi-IN", "mr-IN": "mr-IN", "en-IN": "en-IN" };
+const BCP = { "hi-IN": "hi-IN", "mr-IN": "mr-IN", "en-IN": "en-IN", "kn-IN": "kn-IN" };
 let config = { speech: false, llm: null };
 let state = { lang: (window.I18N && window.I18N.lang === "en") ? "en-IN" : "hi-IN", awaiting: null, busy: false };
 let rec = null; // active recording

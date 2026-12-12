@@ -42,25 +42,35 @@ _CONS = {"क": "k", "ख": "kh", "ग": "g", "घ": "gh", "च": "ch", "छ": "
 _VOW = {"अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऋ": "ri"}
 _MATRA = {"ा": "aa", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo", "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ृ": "ri",
           "ं": "n", "ँ": "n", "ः": "h"}
+# Kannada, so that "ರಮೇಶ್" also matches "Ramesh"
+_CONS.update({"ಕ": "k", "ಖ": "kh", "ಗ": "g", "ಘ": "gh", "ಙ": "n", "ಚ": "ch", "ಛ": "chh", "ಜ": "j", "ಝ": "jh", "ಞ": "n",
+              "ಟ": "t", "ಠ": "th", "ಡ": "d", "ಢ": "dh", "ಣ": "n", "ತ": "t", "ಥ": "th", "ದ": "d", "ಧ": "dh", "ನ": "n",
+              "ಪ": "p", "ಫ": "ph", "ಬ": "b", "ಭ": "bh", "ಮ": "m", "ಯ": "y", "ರ": "r", "ಱ": "r", "ಲ": "l", "ವ": "v",
+              "ಶ": "sh", "ಷ": "sh", "ಸ": "s", "ಹ": "h", "ಳ": "l"})
+_VOW.update({"ಅ": "a", "ಆ": "aa", "ಇ": "i", "ಈ": "ee", "ಉ": "u", "ಊ": "oo", "ಋ": "ri", "ಎ": "e", "ಏ": "e", "ಐ": "ai",
+             "ಒ": "o", "ಓ": "o", "ಔ": "au"})
+_MATRA.update({"ಾ": "aa", "ಿ": "i", "ೀ": "ee", "ು": "u", "ೂ": "oo", "ೃ": "ri", "ೆ": "e", "ೇ": "e", "ೈ": "ai",
+               "ೊ": "o", "ೋ": "o", "ೌ": "au", "ಂ": "n", "ಃ": "h"})
+_VIRAMA, _NUKTA = {"्", "್"}, {"़", "಼"}
 
 
 def to_latin(text: str) -> str:
-    """Rough Devanagari -> Latin so that "रमेश" and "Ramesh" can be compared."""
+    """Rough Devanagari/Kannada -> Latin so that "रमेश", "ರಮೇಶ್" and "Ramesh" can be compared."""
     out, chars, i = [], list(text), 0
     while i < len(chars):
         c = chars[i]
         if c in _CONS:
             nxt = chars[i + 1] if i + 1 < len(chars) else ""
             out.append(_CONS[c])
-            if nxt == "्":
+            if nxt in _VIRAMA:
                 i += 1
-            elif nxt not in _MATRA and nxt != "़":
+            elif nxt not in _MATRA and nxt not in _NUKTA:
                 out.append("a")
         elif c in _VOW:
             out.append(_VOW[c])
         elif c in _MATRA:
             out.append(_MATRA[c])
-        elif c not in "़्":
+        elif c not in _VIRAMA and c not in _NUKTA and c not in "\u200c\u200d":
             out.append(c)
         i += 1
     word = "".join(out)

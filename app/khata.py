@@ -13,7 +13,7 @@ from datetime import date
 from app import brain, ledger, parser
 
 SHOP = os.getenv("SHOP_NAME", "Sharma Store")
-TEMPLATE_LANGS = {"hi-IN", "mr-IN", "en-IN"}
+TEMPLATE_LANGS = {"hi-IN", "mr-IN", "en-IN", "kn-IN"}
 BIG_AMOUNT = 5000  # amounts above this are also read digit by digit
 
 # One conversation per browser tab. In-memory is fine for a single-shop prototype.
@@ -35,16 +35,20 @@ def prefer_language(sid: str, ui_lang: str | None) -> None:
 
 DAYS = {"hi-IN": ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"],
         "mr-IN": ["सोमवार", "मंगळवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"],
-        "en-IN": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]}
+        "en-IN": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+        "kn-IN": ["ಸೋಮವಾರ", "ಮಂಗಳವಾರ", "ಬುಧವಾರ", "ಗುರುವಾರ", "ಶುಕ್ರವಾರ", "ಶನಿವಾರ", "ಭಾನುವಾರ"]}
 MONTHS = {"hi-IN": "जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर".split(),
           "mr-IN": "जानेवारी फेब्रुवारी मार्च एप्रिल मे जून जुलै ऑगस्ट सप्टेंबर ऑक्टोबर नोव्हेंबर डिसेंबर".split(),
-          "en-IN": "January February March April May June July August September October November December".split()}
+          "en-IN": "January February March April May June July August September October November December".split(),
+          "kn-IN": "ಜನವರಿ ಫೆಬ್ರವರಿ ಮಾರ್ಚ್ ಏಪ್ರಿಲ್ ಮೇ ಜೂನ್ ಜುಲೈ ಆಗಸ್ಟ್ ಸೆಪ್ಟೆಂಬರ್ ಅಕ್ಟೋಬರ್ ನವೆಂಬರ್ ಡಿಸೆಂಬರ್".split()}
 TYPE = {"hi-IN": {"udhaar": "उधार", "jama": "जमा"}, "mr-IN": {"udhaar": "उधार", "jama": "जमा"},
-        "en-IN": {"udhaar": "credit", "jama": "paid"}}
+        "en-IN": {"udhaar": "credit", "jama": "paid"}, "kn-IN": {"udhaar": "ಸಾಲ", "jama": "ಜಮಾ"}}
 PERIOD_WORDS = {"hi-IN": {"today": "आज", "week": "इस हफ्ते", "month": "इस महीने", "all": "अब तक"},
                 "mr-IN": {"today": "आज", "week": "या आठवड्यात", "month": "या महिन्यात", "all": "आत्तापर्यंत"},
-                "en-IN": {"today": "Today", "week": "This week", "month": "This month", "all": "So far"}}
-TYPE_BEFORE = {"hi-IN": TYPE["hi-IN"], "mr-IN": TYPE["mr-IN"], "en-IN": {"udhaar": "credit of", "jama": "paid"}}
+                "en-IN": {"today": "Today", "week": "This week", "month": "This month", "all": "So far"},
+                "kn-IN": {"today": "ಇವತ್ತು", "week": "ಈ ವಾರ", "month": "ಈ ತಿಂಗಳು", "all": "ಇಲ್ಲಿಯವರೆಗೆ"}}
+TYPE_BEFORE = {"hi-IN": TYPE["hi-IN"], "mr-IN": TYPE["mr-IN"], "en-IN": {"udhaar": "credit of", "jama": "paid"},
+               "kn-IN": TYPE["kn-IN"]}
 
 T = {
     "readback": {"hi-IN": "{name}, {type} {amount}{items}{due}। लिख दूँ?",
@@ -106,16 +110,20 @@ T = {
     "not_heard": {"hi-IN": "आवाज़ साफ़ नहीं आई, फिर से बोलिए।", "mr-IN": "आवाज स्पष्ट आला नाही, पुन्हा सांगा.",
                   "en-IN": "I couldn't hear that clearly, please say it again."},
 }
+for _key, _text in {'readback': '{name}, {type} {amount}{items}{due}. ಬರೆಯಲಾ?', 'due': ', {day} {d} {month} ಒಳಗೆ', 'saved': 'ಬರೆದೆ. {name} ಅವರ ಒಟ್ಟು ಬಾಕಿ {balance}.', 'saved_clear': 'ಬರೆದೆ. {name} ಅವರ ಲೆಕ್ಕ ಪೂರ್ತಿ ಚುಕ್ತಾ ಆಯಿತು.', 'saved_advance': 'ಬರೆದೆ. {name} ಅವರ {balance} ಮುಂಗಡ ಜಮಾ ಇದೆ.', 'new_customer': ' ಹೊಸ ಗ್ರಾಹಕರನ್ನು ಸೇರಿಸಿದೆ.', 'ask_amount': '{name} ಅವರಿಗೆ ಎಷ್ಟು?', 'ask_type': '{name} ಸಾಲ ತಗೊಂಡರಾ, ಅಥವಾ ಹಣ ಕೊಟ್ಟರಾ?', 'ask_name': 'ಯಾರ ಹೆಸರಿಗೆ ಬರೆಯಲಿ?', 'which': 'ಯಾರು? {options}', 'confirm_new': '{name} ಹೊಸ ಗ್ರಾಹಕರು. ಸರಿನಾ?', 'amount_check': '{a} ಅಥವಾ {b}? ಮತ್ತೆ ಮೊತ್ತ ಹೇಳಿ.', 'cancelled': 'ಸರಿ, ಬರೆಯಲಿಲ್ಲ.', 'dues_none': 'ಯಾರದ್ದೂ ಬಾಕಿ ಇಲ್ಲ.', 'dues': '{count} ಜನರಿಂದ ಒಟ್ಟು {total} ಬಾಕಿ. {top}.', 'customer': '{name} ಅವರ ಒಟ್ಟು ಬಾಕಿ {balance}.{last}', 'customer_last': ' ಕೊನೆಯದು: {amount} {type}.', 'unknown_customer': '{name} ಎಂಬ ಗ್ರಾಹಕರು ಸಿಗಲಿಲ್ಲ.', 'undo_confirm': '{name} ಅವರ {amount} {type} ತೆಗೆಯಲಾ?', 'undone': 'ತೆಗೆದೆ. {name} ಅವರ ಬಾಕಿ ಈಗ {balance}.', 'nothing_to_undo': 'ತೆಗೆಯಲು ಯಾವುದೇ ಎಂಟ್ರಿ ಇಲ್ಲ.', 'reminders_none': 'ಇವತ್ತು ಯಾರದ್ದೂ ತಾರೀಖು ಇಲ್ಲ.', 'reminders': '{count} ಜನರ ತಾರೀಖು ಬಂದಿದೆ: {names}. ಕಳಿಸುವ ಬಟನ್ ಸ್ಕ್ರೀನ್ ಮೇಲೆ ಇದೆ.', 'one_at_a_time': 'ಒಂದೊಂದಾಗಿ ಹೇಳಿ. ಮೊದಲು {name} ಅವರದ್ದು ಹೇಳಿ.', 'which_new': '{old}, ಅಥವಾ ಹೊಸ ಗ್ರಾಹಕರು {new}?', 'summary_jama': '{period} ನಿಮಗೆ ಒಟ್ಟು {jama} ಬಂದಿದೆ, {jn} ಎಂಟ್ರಿಗಳಲ್ಲಿ.{other}', 'summary_jama_other': ' ಸಾಲ ಕೊಟ್ಟಿದ್ದು {udhaar}.', 'summary_udhaar': '{period} ಒಟ್ಟು {udhaar} ಸಾಲ ಕೊಟ್ಟಿದ್ದೀರಿ, {un} ಎಂಟ್ರಿಗಳಲ್ಲಿ.{other}', 'summary_udhaar_other': ' ಜಮಾ ಬಂದಿದ್ದು {jama}.', 'summary_both': '{period} ಜಮಾ {jama}, ಸಾಲ {udhaar}.', 'summary_none': '{period} ಯಾವುದೇ ಎಂಟ್ರಿ ಇಲ್ಲ.', 'unclear': 'ಅರ್ಥ ಆಗಲಿಲ್ಲ. ಹೀಗೆ ಹೇಳಿ: ರಮೇಶ್\u200cಗೆ ಇನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ ಸಾಲ.', 'not_heard': 'ಸರಿಯಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ, ಮತ್ತೆ ಹೇಳಿ.'}.items():
+    T[_key]["kn-IN"] = _text
 
 REMINDER = {
     "hi-IN": "{name} जी, नमस्ते। {shop} में आपका {balance} बाकी है{due}। सुविधा हो तो चुका दीजिए। धन्यवाद। (ये मैसेज बंद करने के लिए \"बंद\" लिखें)",
     "mr-IN": "{name} जी, नमस्कार. {shop} मध्ये तुमचे {balance} बाकी आहे{due}. सोयीने भरा. धन्यवाद. (हे मेसेज बंद करण्यासाठी \"बंद\" लिहा)",
     "en-IN": "Namaste {name} ji. Your balance at {shop} is {balance}{due}. Please pay when convenient. Thank you. (Reply STOP to stop these messages)",
+    "kn-IN": "{name} ಅವರೇ, ನಮಸ್ಕಾರ. {shop} ನಲ್ಲಿ ನಿಮ್ಮ {balance} ಬಾಕಿ ಇದೆ{due}. ಅನುಕೂಲವಾದಾಗ ಪಾವತಿಸಿ. ಧನ್ಯವಾದ. (ಈ ಮೆಸೇಜ್ ನಿಲ್ಲಿಸಲು \"ನಿಲ್ಲಿಸಿ\" ಎಂದು ಬರೆಯಿರಿ)",
 }
 RECEIPT = {
     "hi-IN": "{name} जी, {shop} में आज {amount} {type} लिखा गया। कुल बाकी {balance}।",
     "mr-IN": "{name} जी, {shop} मध्ये आज {amount} {type} लिहिले. एकूण बाकी {balance}.",
     "en-IN": "{name} ji, {shop} recorded {amount} {type} today. Total due {balance}.",
+    "kn-IN": "{name} ಅವರೇ, {shop} ನಲ್ಲಿ ಇವತ್ತು {amount} {type} ಬರೆಯಲಾಗಿದೆ. ಒಟ್ಟು ಬಾಕಿ {balance}.",
 }
 
 
@@ -124,10 +132,10 @@ def lang_of(code: str | None) -> str:
 
 
 def rupees(amount: int, lang: str, spell: bool = False) -> str:
-    word = {"hi-IN": "रुपये", "mr-IN": "रुपये", "en-IN": "rupees"}[lang]
+    word = {"hi-IN": "रुपये", "mr-IN": "रुपये", "en-IN": "rupees", "kn-IN": "ರೂಪಾಯಿ"}[lang]
     text = f"{amount:,} {word}".replace(",", "") if lang != "en-IN" else f"{amount:,} {word}"
     if spell and amount > BIG_AMOUNT:  # misheard zeros cost real money: read big amounts digit by digit too
-        text += {"hi-IN": ", यानी ", "mr-IN": ", म्हणजे ", "en-IN": ", that is "}[lang] + " ".join(str(amount))
+        text += {"hi-IN": ", यानी ", "mr-IN": ", म्हणजे ", "en-IN": ", that is ", "kn-IN": ", ಅಂದರೆ "}[lang] + " ".join(str(amount))
     return text
 
 
@@ -153,8 +161,10 @@ def reminder_text(customer: dict) -> str:
     lang = lang_of(customer.get("language"))
     due = ""
     if customer.get("due_date"):
-        due = {"hi-IN": " ({d} तक का वादा था)", "mr-IN": " ({d} पर्यंत भरायचे होते)", "en-IN": " (promised by {d})"}[lang].format(
-            d=due_phrase(customer["due_date"], lang).lstrip(", ").replace(" तक", "").replace(" पर्यंत", "").replace("due ", ""))
+        due = {"hi-IN": " ({d} तक का वादा था)", "mr-IN": " ({d} पर्यंत भरायचे होते)", "en-IN": " (promised by {d})",
+               "kn-IN": " ({d} ಒಳಗೆ ಕೊಡುವುದಾಗಿ ಹೇಳಿದ್ದರು)"}[lang].format(
+            d=due_phrase(customer["due_date"], lang).lstrip(", ").replace(" तक", "").replace(" पर्यंत", "")
+            .replace(" ಒಳಗೆ", "").replace("due ", ""))
     return REMINDER[lang].format(name=customer["name"], shop=SHOP, balance=rupees(customer["balance"], lang), due=due)
 
 
@@ -207,6 +217,9 @@ Intents:
 Rules:
 - Never invent an amount. If no amount was said, amount_rupees is null. Quantities like "5 kilo" or "2 packet" are not amounts.
 - Convert Indian number words: sau=100, hazaar=1000, dhai=2.5x, dedh=1.5x, sawa=1.25x, saadhe=+0.5, paune=-0.25, Marathi adeechshe=250.
+- Kannada: nooru=100, innooru=200, munnooru=300, naanooru=400, ainooru=500, saavira=1000, eraduvare=2.5x, aivattu=50.
+  ಸಾಲ/ಉದ್ರಿ (saala/udri) or "took goods" = udhaar; ಕಟ್ಟಿದರು (kattidaru, paid) = jama. "ರಮೇಶ್‌ಗೆ ... ಕೊಟ್ಟೆ" (I gave to Ramesh) = udhaar,
+  "ಸುನೀತಾ ... ಕೊಟ್ಟರು" (Sunita gave) = jama. Return the name without the case ending: ರಮೇಶ್‌ಗೆ -> ರಮೇಶ್.
 - Speech recognition may mishear item names ("chicks packet" is "chips packet"); correct items to the likely kirana product.
 - Keep customer_name as spoken; do not translate or invent surnames. Return only fields from THIS utterance (use null otherwise).
 - Resolve relative dates (Monday/somvar, kal tak, parso, agle hafte, mahine ke end) to YYYY-MM-DD after today."""
