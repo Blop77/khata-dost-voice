@@ -59,10 +59,23 @@ _MATRA.update({"ಾ": "aa", "ಿ": "i", "ೀ": "ee", "ು": "u", "ೂ": "oo", "�
                "ೊ": "o", "ೋ": "o", "ೌ": "au", "ಂ": "n", "ಃ": "h"})
 _VIRAMA, _NUKTA = {"्", "್"}, {"़", "಼"}
 
+# Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu and Malayalam follow the same layout as Devanagari
+# (each sits in its own 128-character block), so a letter maps across by its offset: রমেশ / ரமேஷ் -> रमेश.
+_INDIC_BLOCKS = (0x0980, 0x0A00, 0x0A80, 0x0B00, 0x0B80, 0x0C00, 0x0D00)
+
+
+def _as_devanagari(text: str) -> str:
+    out = []
+    for ch in text:
+        cp = ord(ch)
+        block = cp & ~0x7F
+        out.append(chr(cp - block + 0x0900) if block in _INDIC_BLOCKS else ch)
+    return "".join(out)
+
 
 def to_latin(text: str) -> str:
-    """Rough Devanagari/Kannada -> Latin so that "रमेश", "ರಮೇಶ್" and "Ramesh" can be compared."""
-    out, chars, i = [], list(text), 0
+    """Rough Indian-script -> Latin so that "रमेश", "ರಮೇಶ್", "রমেশ", "ரமேஷ்" and "Ramesh" can be compared."""
+    out, chars, i = [], list(_as_devanagari(text)), 0
     while i < len(chars):
         c = chars[i]
         if c in _CONS:

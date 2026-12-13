@@ -558,3 +558,47 @@ def test_reset_clears_old_share_links():
     old = ledger.share_token(cid)
     ledger.reset_demo()
     assert ledger.customer_view(old) is None
+
+
+# --- other Indian languages: match the right customer, reply in a language the owner reads -------
+
+@pytest.mark.parametrize("name", ["রমেশ", "રમેશ", "ரமேஷ்", "రమేష్", "രമേഷ്", "ਰਮੇਸ਼"])
+def test_names_in_other_scripts_match_ramesh(name):
+    assert ledger.name_key(name) == ledger.name_key("Ramesh")
+
+
+@pytest.mark.parametrize("spoken,bare", [
+    ("রমেশকে", "রমেশ"), ("রমেশের", "রমেশ"), ("રમેશને", "રમેશ"), ("ரமேஷுக்கு", "ரமேஷ"), ("சுனிதாவுக்கு", "சுனிதா"),
+    ("రమేష్‌కి", "రమేష్"), ("సునీతకు", "సునీత"), ("രമേഷിന്", "രമേഷ"), ("സുനിതയ്ക്ക്", "സുനിത"), ("Ramesh", "Ramesh"),
+])
+def test_case_endings_are_stripped_from_names(spoken, bare):
+    assert parser.strip_case(spoken) == bare
+
+
+@pytest.mark.parametrize("code,reply", [("ta-IN", "en-IN"), ("te-IN", "en-IN"), ("ml-IN", "en-IN"), ("bn-IN", "hi-IN"),
+                                        ("gu-IN", "hi-IN"), ("pa-IN", "hi-IN"), ("kn-IN", "kn-IN"), (None, "hi-IN")])
+def test_reply_language_for_languages_without_templates(code, reply):
+    assert khata.lang_of(code) == reply
+
+
+@pytest.mark.parametrize("text,code,name,lang_word", [
+    ("রমেশকে দুশো টাকা ধার", "bn-IN", "রমেশকে", "उधार"),
+    ("ரமேஷுக்கு இருநூறு ரூபாய் கடன்", "ta-IN", "ரமேஷுக்கு", "credit"),
+    ("રમેશને બસો રૂપિયા ઉધાર", "gu-IN", "રમેશ", "उधार"),
+])
+def test_other_language_entry_goes_to_the_existing_customer(monkeypatch, text, code, name, lang_word):
+    async def fake(sess, t):
+        rules = parser.understand(t)
+        ai = {"intent": "entry", "customer_name": name, "entry_type": "udhaar", "amount_rupees": 200,
+              "items": None, "due_date": None, "period": None, "language": code}
+        return rules, ai
+    monkeypatch.setattr(khata, "understand", fake)
+    out = asyncio.run(khata.handle("ol-" + code, text, code))
+    assert out["draft"]["name"] == "Ramesh" and out["draft"]["amount"] == 200 and out["awaiting"] == "confirm"
+    assert lang_word in out["reply"]
+
+
+def test_typed_text_in_other_scripts_is_detected():
+    assert parser.script_language("রমেশকে দুশো টাকা ধার") == "bn-IN"
+    assert parser.script_language("ரமேஷுக்கு இருநூறு ரூபாய்") == "ta-IN"
+    assert parser.script_language("రమేష్‌కి రెండు వందలు") == "te-IN"

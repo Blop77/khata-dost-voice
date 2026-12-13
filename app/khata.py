@@ -127,8 +127,14 @@ RECEIPT = {
 }
 
 
+# Languages without reply templates yet: answer in the one the owner most likely reads.
+# South Indian speakers get English, North and East Indian speakers get Hindi.
+FALLBACK_LANG = {"ta-IN": "en-IN", "te-IN": "en-IN", "ml-IN": "en-IN", "od-IN": "en-IN", "as-IN": "en-IN",
+                 "bn-IN": "hi-IN", "gu-IN": "hi-IN", "pa-IN": "hi-IN", "ur-IN": "hi-IN"}
+
+
 def lang_of(code: str | None) -> str:
-    return code if code in TEMPLATE_LANGS else "hi-IN"
+    return code if code in TEMPLATE_LANGS else FALLBACK_LANG.get(code, "hi-IN")
 
 
 def rupees(amount: int, lang: str, spell: bool = False) -> str:
@@ -239,12 +245,12 @@ def clean_name(name: str | None) -> str | None:
     if not name:
         return name
     words = [w for w in name.split() if w.lower().strip(".,") not in parser.HONORIFIC]
-    return " ".join(words) or name
+    return parser.strip_case(" ".join(words) or name)  # "রমেশকে" (to Ramesh) -> "রমেশ"
 
 
 def merge(rules: dict, ai: dict | None) -> dict:
     if not ai:
-        return {**rules, "source": "rules"}
+        return {**rules, "customer_name": clean_name(rules.get("customer_name")), "source": "rules"}
     out = {"source": "ai+rules", "item_fixes": rules.get("item_fixes", []), "language": ai.get("language")}
     out["intent"] = ai["intent"]
     # a bare yes/no is unambiguous: trust the rules if the model hedges

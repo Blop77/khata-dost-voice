@@ -77,7 +77,7 @@ MONEY_MARKERS = {"rupaye", "rupees", "rupee", "rupay", "rs", "रुपये", 
                  "के", "udhaar", "udhar", "उधार", "jama", "जमा", "रुपयांचे", "रुपये", "चे", "ರೂಪಾಯಿ", "ರೂ", "rupayi",
                  "ಸಾಲ", "saala", "ಜಮಾ"}
 
-TOKEN = re.compile(r"₹?\s?\d[\d,]*(?:\.\d+)?|(?:(?![।॥])[\wऀ-ॿಀ-೿\u200c\u200d])+", re.UNICODE)  # "हाँ।" -> "हाँ"
+TOKEN = re.compile(r"₹?\s?\d[\d,]*(?:\.\d+)?|(?:(?![।॥])[\w\u0900-\u0DFF\u200c\u200d])+", re.UNICODE)  # "हाँ।" -> "हाँ"
 ZW = re.compile("[\u200c\u200d]")  # Kannada often writes "ರಮೇಶ್‌ಗೆ" with a zero-width joiner
 
 
@@ -361,10 +361,30 @@ def parse_name(text: str, has_draft: bool = False) -> str | None:
     content = [(raw[i], t) for i, t in enumerate(toks) if t not in NO and t not in HONORIFIC and t not in EN_STOP]
     if content and (money_talk or (has_draft and _has(text, NO)) or _has(text, CUSTOMER_QUERY)):
         word, tok = content[0]
-        if _is_word(tok) and not match_item(tok) and (word[:1].isupper() or re.match(r"[ऀ-ॿಀ-೿]", word)
+        if _is_word(tok) and not match_item(tok) and (word[:1].isupper() or re.match(r"[\u0900-\u0DFF]", word)
                                                        or (has_draft and len(content) == 1)):
             return word.strip(" ,.")
     return None
+
+
+# Case endings that stick to a name in languages without full rule support ("to Ramesh", "Ramesh's"),
+# so "রমেশকে", "ரமேஷுக்கு" or "రమేష్‌కి" still find the customer Ramesh. Longest first.
+CASE_ENDINGS = ["வுக்கு", "ுக்கு", "க்கு",        # Tamil -kku
+                "య్క్క్", "కు", "కి",               # Telugu -ku / -ki
+                "യ്ക്ക്", "ിന്", "ക്ക്",             # Malayalam -kku / -inu
+                "কে", "ের",                       # Bengali -ke, -er
+                "નું", "ને",                       # Gujarati -ne, -nu
+                "ਨੂੰ", "କୁ"]                        # Punjabi -nu, Odia -ku
+
+
+def strip_case(name: str | None) -> str | None:
+    if not name:
+        return name
+    bare = re.sub("[\u200c\u200d]", "", name.strip())
+    for end in CASE_ENDINGS:
+        if bare.endswith(end) and len(bare) - len(end) >= 2:
+            return bare[: -len(end)]
+    return bare
 
 
 def count_entries(text: str) -> int:
@@ -525,6 +545,10 @@ def script_language(text: str) -> str:
     """Guess the reply language from typed text: Kannada, Marathi, Hindi (Devanagari or Roman Hinglish) or English."""
     if re.search(r"[ಀ-೿]", text):
         return "kn-IN"
+    for lo, code in ((0x0980, "bn-IN"), (0x0A00, "pa-IN"), (0x0A80, "gu-IN"), (0x0B00, "od-IN"), (0x0B80, "ta-IN"),
+                     (0x0C00, "te-IN"), (0x0D00, "ml-IN")):
+        if re.search(f"[{chr(lo)}-{chr(lo + 0x7F)}]", text):
+            return code
     if re.search(r"[ऀ-ॿ]", text):
         end = r"(?=[\s,।.?!]|$)"  # Devanagari matras break \b, so mark word ends by hand
         if "ळ" in text:  # ळ is everyday Marathi (मिळाले, मंगळवार) and almost never Hindi
