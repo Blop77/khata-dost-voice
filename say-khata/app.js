@@ -199,6 +199,8 @@ function speak(text, lang, onend) {
 }
 
 // ---------- listening (one turn) ----------
+const AUTO_WAIT = 8000;    // ms the mic stays open for an answer after a question (was 5000: +3 s)
+const AUTO_PAUSE = 1500;   // ms of quiet that ends an answer once they've started
 async function startRecording({ auto = false } = {}) {
   if (state.busy || rec) return;
   disarmWake();
@@ -216,6 +218,7 @@ async function startRecording({ auto = false } = {}) {
   src.connect(analyser);
   const tbuf = new Float32Array(analyser.fftSize), fbuf = new Uint8Array(analyser.frequencyBinCount);
   let heardSpeech = false, quietSince = performance.now(), started = performance.now(), noise = 0.01;
+  let shownLeft = 0;
   rec = { mr, stream, cancelled: false };
 
   const tick = () => {
@@ -229,8 +232,15 @@ async function startRecording({ auto = false } = {}) {
     setLevel((rms - noise) / Math.max(0.08, noise * 6));
     setBars(bandsFrom(analyser, fbuf).bars);
     if (loud) { heardSpeech = true; quietSince = now; }
-    if ((heardSpeech && now - quietSince > 1200) || now - started > 15000) return stopRecording();
-    if (auto && !heardSpeech && now - started > 5000) { rec.cancelled = true; return stopRecording(); }
+    // After a question ("लिख दूँ?"), give them time: wait up to AUTO_WAIT for an answer, and allow a longer
+    // pause mid-answer ("नहीं… तीन सौ था") before sending.
+    const pause = auto ? AUTO_PAUSE : 1200;
+    if ((heardSpeech && now - quietSince > pause) || now - started > (auto ? AUTO_WAIT + 7000 : 15000)) return stopRecording();
+    if (auto && !heardSpeech) {
+      const left = Math.ceil((AUTO_WAIT - (now - started)) / 1000);
+      if (left <= 0) { rec.cancelled = true; return stopRecording(); }
+      if (left !== shownLeft) { shownLeft = left; setStatus(`${t("sayYesNo")} · ${left}`); }
+    } else if (auto && shownLeft) { shownLeft = 0; setStatus(t("listening")); }
     requestAnimationFrame(tick);
   };
   mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
@@ -263,9 +273,15 @@ function startBrowserRecognition({ auto }) {
   sr.lang = UI_CODE[I.lang] || "hi-IN";
   sr.interimResults = false;
   let got = false;
+  const started = performance.now();
   rec = { sr };
   sr.onresult = (e) => { got = true; const f = new FormData(); f.append("text", e.results[0][0].transcript); sendTurn(f); };
-  sr.onend = () => { rec = null; if (!got) { setMode("idle"); setStatus(t("heardNothing")); settle(); } };
+  sr.onend = () => {
+    // Chrome stops at the first silence; after a question keep listening until AUTO_WAIT runs out.
+    if (!got && auto && rec && rec.sr === sr && performance.now() - started < AUTO_WAIT) { try { sr.start(); return; } catch (e) { /* fall through */ } }
+    rec = null;
+    if (!got) { setMode("idle"); setStatus(t(auto ? "heardNothingAuto" : "heardNothing")); settle(); }
+  };
   sr.start();
   setMode("listening");
   setLevel(0.45);
