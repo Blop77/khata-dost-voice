@@ -722,3 +722,9 @@ def test_new_customer_is_one_question_not_two():
     assert out["awaiting"] == "confirm_new_customer" and "नया ग्राहक" in out["reply"] and "100" in out["reply"]
     out = say("haan", sid="q8")
     assert out.get("saved") and ledger.balance(ledger.find_customers("Mohan")[0]["id"]) == 100
+
+
+def test_fresh_demo_data_does_not_look_like_a_duplicate():
+    # the example chip "Sunita ne 400 jama kiya" right after a reset must not say "already written a minute ago"
+    ledger.reset_demo()
+    assert say("Sunita ne 400 jama kiya", sid="fresh").get("warnings", []) == []

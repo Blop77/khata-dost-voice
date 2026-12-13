@@ -354,3 +354,6 @@ def reset_demo() -> None:
         update_customer(c["id"], reminder_consent=1 if phone else 0)
         for t, amt, items, due in entries:
             add_entry(c["id"], t, amt, items, due, heard="(demo data)")
+    # Date the sample entries a little earlier, so a fresh demo's own data never trips the "just written" check.
+    with db() as conn:
+        conn.execute("UPDATE entries SET created_at=?", ((clock.now() - timedelta(hours=2)).isoformat(timespec="seconds"),))
