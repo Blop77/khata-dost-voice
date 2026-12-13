@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Khata Dost · Bolo, khata likho</title>
+  <meta name="description" content="A voice ledger for kirana shops. Say 'Khata' and speak the entry.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Sans+Kannada:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 110'%3E%3Crect width='120' height='110' fill='%23000'/%3E%3Cpolygon points='60,14 106,94 14,94' fill='%23fff' stroke='%23fff' stroke-width='12' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="wash" id="wash" aria-hidden="true"></div>
+
+  <header class="top">
+    <div class="brand">
+      <svg class="mini" viewBox="0 0 120 110" aria-hidden="true"><use href="#tri"/></svg>
+      <span>Khata Dost</span>
+    </div>
+    <nav class="langs" aria-label="Language">
+      <button data-lang="hi">हिन्दी</button><span>·</span><button data-lang="kn">ಕನ್ನಡ</button><span>·</span><button data-lang="en">EN</button>
+    </nav>
+    <div class="due"><span class="mono" data-x="totalDue"></span> <strong id="totalDue">₹0</strong></div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="markWrap" id="markWrap">
+      <div class="halo" aria-hidden="true"></div>
+      <div class="sweep" aria-hidden="true"></div>
+      <div class="ripples" id="ripples" aria-hidden="true"></div>
+      <button class="mark" id="mark" data-x-aria="micAria">
+        <svg viewBox="0 0 120 110" aria-hidden="true">
+          <defs>
+            <symbol id="tri" viewBox="0 0 120 110">
+              <mask id="cut"><rect width="120" height="110" fill="#fff"/><rect x="0" y="70" width="120" height="3.2" fill="#000"/></mask>
+              <polygon points="60,14 106,94 14,94" fill="currentColor" stroke="currentColor" stroke-width="12" stroke-linejoin="round" mask="url(#cut)"/>
+            </symbol>
+          </defs>
+          <use href="#tri"/>
+        </svg>
+      </button>
+      <div class="floor" aria-hidden="true"></div>
+    </div>
+    <div class="bars" id="bars" aria-hidden="true"></div>
+
+    <h1 class="headline" id="headline"></h1>
+    <p class="status mono"><span class="dot" id="dot"></span><span id="status"></span></p>
+    <button class="arm" id="arm" hidden></button>
+
+    <div class="talk" id="talk" aria-live="polite">
+      <p class="heard mono" id="heard"></p>
+      <p class="reply" id="reply"></p>
+      <div class="options" id="options" hidden></div>
+    </div>
+
+    <p class="hint mono" id="hint"></p>
+  </main>
+
+  <!-- the entry waiting for a yes -->
+  <section class="draft" id="draft" hidden>
+    <div class="draftTop">
+      <div><span class="kind mono" id="dKind"></span><h2 id="dName"></h2></div>
+      <div class="amount" id="dAmount"></div>
+    </div>
+    <ul class="lines" id="dLines"></ul>
+    <p class="meta" id="dMeta"></p>
+    <div class="chips" id="dChecks"></div>
+    <div class="btns"><button class="yes" id="yesBtn"></button><button class="no" id="noBtn"></button></div>
+  </section>
+
+  <!-- the khata: opens on any tap outside the triangle -->
+  <div class="backdrop" id="backdrop" hidden></div>
+  <section class="sheet" id="sheet" aria-hidden="true">
+    <div class="handle" id="handle"><span></span></div>
+    <div class="sheetBody">
+      <h3 class="mono" data-x="secToday"></h3>
+      <div class="today">
+        <div><span class="mono" data-x="udhaarW"></span><strong class="owe" id="tU">₹0</strong><small id="tUc"></small></div>
+        <div><span class="mono" data-x="jamaW"></span><strong class="paid" id="tJ">₹0</strong><small id="tJc"></small></div>
+        <div><span class="mono" data-x="net"></span><strong id="tN">₹0</strong></div>
+      </div>
+      <div class="split"><i id="barU"></i><i id="barJ"></i></div>
+
+      <div class="receipt" id="receipt" hidden>
+        <h3 class="mono" data-x="receiptTag"></h3>
+        <p id="receiptText"></p>
+        <div class="row"><button class="ghost" id="receiptPlay"></button><a class="ghost" id="receiptWa" target="_blank" rel="noopener"></a></div>
+      </div>
+
+      <h3 class="mono" data-x="secSaved"></h3>
+      <ul class="rows" id="recent"></ul>
+
+      <h3 class="mono" data-x="secDue"></h3>
+      <p class="small grey" id="windowNote"></p>
+      <ul class="rows" id="reminders"></ul>
+
+      <h3 class="mono" data-x="secCustomers"></h3>
+      <ul class="rows" id="customers"></ul>
+
+      <details class="how" id="how" hidden>
+        <summary class="mono" data-x="secHow"></summary>
+        <dl id="howBody"></dl>
+      </details>
+
+      <h3 class="mono" data-x="secType"></h3>
+      <form class="typed" id="typed"><input id="text" autocomplete="off"><button data-x="send"></button></form>
+      <div class="examples" id="examples"></div>
+
+      <h3 class="mono" data-x="secSettings"></h3>
+      <label class="toggle" id="wakeRow"><input type="checkbox" id="wake"><span data-x="wakeLabel"></span></label>
+      <label class="toggle"><input type="checkbox" id="handsfree"><span data-x="handsfree"></span></label>
+      <label class="toggle"><input type="checkbox" id="quick"><span data-x="quickLabel"></span></label>
+      <label class="toggle"><input type="checkbox" id="chime"><span data-x="chimeLabel"></span></label>
+      <p class="small grey" data-x="privacy"></p>
+      <ol class="trust small">
+        <li data-x="trust1"></li><li data-x="trust2"></li><li data-x="trust3"></li><li data-x="trust4"></li>
+      </ol>
+      <p class="small grey" id="modes"></p>
+      <button class="link small" id="resetDemo" data-x="reset"></button>
+    </div>
+  </section>
+
+  <!-- one customer -->
+  <section class="sheet person" id="person" aria-hidden="true">
+    <div class="handle"><span></span></div>
+    <div class="sheetBody">
+      <div class="personTop"><h2 id="pName"></h2><button class="ghost" id="pClose" data-x="close"></button></div>
+      <p class="pBal" id="pBal"></p>
+      <form id="pForm" class="pForm">
+        <label><span class="mono" data-x="phone"></span><input id="pPhone" inputmode="tel" maxlength="10"></label>
+        <label><span class="mono" data-x="lang"></span>
+          <select id="pLang"><option value="hi-IN">हिन्दी</option><option value="mr-IN">मराठी</option><option value="kn-IN">ಕನ್ನಡ</option><option value="en-IN">English</option></select></label>
+        <label class="toggle"><input type="checkbox" id="pConsent"><span data-x="consent"></span></label>
+        <p class="small grey" id="pConsentAt"></p>
+        <button class="yes" data-x="save"></button>
+      </form>
+      <div class="qr">
+        <img id="pQr" alt="QR">
+        <div><strong data-x="qrTitle"></strong><p class="small grey" data-x="qrHint"></p><a id="pQrLink" target="_blank" rel="noopener" data-x="qrOpen"></a></div>
+      </div>
+      <ul class="rows" id="pEntries"></ul>
+    </div>
+  </section>
+
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
