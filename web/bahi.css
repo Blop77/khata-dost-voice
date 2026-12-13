@@ -69,6 +69,8 @@ h2 { font-family: var(--display); font-size: 22px; margin: 0 0 6px; font-weight:
 /* ---------- hero: one big sentence + the total as a ticket ---------- */
 .hero { display: flex; gap: 18px; align-items: stretch; justify-content: space-between; flex-wrap: wrap; }
 .tagline { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(34px, 7vw, 72px); line-height: .98; letter-spacing: -1.5px; flex: 1 1 380px; align-self: center; }
+/* the hero line follows the screen language, like everything else */
+.hl { display: none; } html:not([lang="en"]):not([lang="kn"]) .hl-hi, html[lang="en"] .hl-en, html[lang="kn"] .hl-kn { display: inline; }
 .pill-word { display: inline-grid; place-items: center; vertical-align: middle; width: 1.6em; height: .82em; margin: 0 .06em .12em;
              border: var(--line); border-radius: 999px; background: var(--marigold); box-shadow: var(--shadow-sm); }
 .pill-word svg { width: .48em; height: .48em; fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
