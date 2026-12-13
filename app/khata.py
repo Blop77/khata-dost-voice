@@ -187,9 +187,13 @@ def due_phrase(iso: str | None, lang: str, template: str = "due") -> str:
     return T[template][lang].format(day=DAYS[lang][d.weekday()], d=d.day, month=MONTHS[lang][d.month - 1])
 
 
+NEW_TAG = {"hi-IN": "नया ग्राहक", "mr-IN": "नवीन ग्राहक", "en-IN": "new customer", "kn-IN": "ಹೊಸ ಗ್ರಾಹಕರು"}
+
+
 def readback(draft: dict, lang: str) -> str:
     items = f", {draft['items']}" if draft.get("items") else ""
-    return say("readback", lang, name=draft["name"], amount=rupees(draft["amount"], lang_of(lang), spell=True),
+    name = f"{draft['name']} ({NEW_TAG[lang_of(lang)]})" if draft.get("new_customer") else draft["name"]
+    return say("readback", lang, name=name, amount=rupees(draft["amount"], lang_of(lang), spell=True),
                type=TYPE_BEFORE[lang_of(lang)][draft["type"]], items=items, due=due_phrase(draft.get("due_date"), lang))
 
 
@@ -359,8 +363,9 @@ def _resolve_customer(sess: dict) -> dict | None:
     if len(matches) > 1:
         sess["awaiting"], sess["options"] = "which_customer", [{"id": m["id"], "name": m["name"]} for m in matches[:3]]
         return _reply(sess, say("which", lang, options=", ".join(m["name"] for m in matches[:3])))
-    sess["awaiting"] = "confirm_new_customer"
-    return _ask_new_customer(sess)
+    # Nobody with a similar name: it's a new customer. Don't ask; the read-back says "(new customer)".
+    draft["new_customer"] = True
+    return None
 
 
 def _ask_new_customer(sess: dict) -> dict:
@@ -434,8 +439,8 @@ def _confirm_reply(sess: dict) -> dict:
     """The read-back, with any sanity warnings spoken first. A routine entry that passed every check saves at once."""
     d, lang = sess["draft"], sess["lang"]
     found = entry_checks(d, lang)
-    if (sess.get("quick_candidate") and sess.get("quick", True) and not found and d.get("customer_id")
-            and not d.get("new_customer") and d.get("amount") and d["amount"] < QUICK_MAX):
+    if (sess.get("quick_candidate") and sess.get("quick", True) and not found
+            and (d.get("customer_id") or d.get("new_customer")) and d.get("amount") and d["amount"] < QUICK_MAX):
         return _save(sess, d.get("heard") or "", quick=True)
     text = " ".join([w for _, w in found] + [readback(d, lang)])
     return _reply(sess, text, warnings=[k for k, _ in found])
@@ -487,8 +492,8 @@ def _save(sess: dict, heard: str, quick: bool = False) -> dict:
     if quick:  # nobody said "haan", so say exactly what was written, and how to take it back
         L = lang_of(lang)
         text = say("quick_saved", lang, name=d["name"], type=TYPE_BEFORE[L][d["type"]], amount=rupees(d["amount"], L),
-                   balance=rupees(max(bal, 0), L)) + T["undo_hint"][L]
-        sess["quick_saved"] = {"entry_id": entry["id"], "at": time.time()}
+                   balance=rupees(max(bal, 0), L)) + (T["new_customer"][L] if new else "") + T["undo_hint"][L]
+        sess["quick_saved"] = {"entry_id": entry["id"], "at": time.time(), "new_customer_id": d["customer_id"] if new else None}
     sess.update(draft=None, awaiting=None, options=[])
     return _reply(sess, text, quick=quick, saved={"entry": entry, "balance": bal, "customer": customer,
                                                   "receipt": receipt_text(customer, entry, bal)})
@@ -508,6 +513,8 @@ async def handle(sid: str, text: str, language_code: str | None = None) -> dict:
         gone = ledger.delete_entry(qs["entry_id"])
         if gone:
             lang = sess["lang"]
+            if qs.get("new_customer_id") and not parser.parse_amount(text):
+                ledger.delete_customer_if_empty(qs["new_customer_id"])  # a misheard name leaves no junk customer
             new_amount = parser.parse_amount(text)
             if new_amount:
                 sess.update(awaiting="confirm", options=[], draft={

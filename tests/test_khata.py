@@ -85,12 +85,11 @@ def test_ambiguous_name_asks_which():
     assert r["draft"]["name"] == "Ramesh doodhwala" and r["awaiting"] == "confirm"
 
 
-def test_new_customer_needs_confirmation_and_keeps_amount():
+def test_new_customer_keeps_amount_and_spells_big_amounts():
     r = say("Vijay ko udhaar")
-    assert r["awaiting"] == "confirm_new_customer"
+    assert r["awaiting"] == "amount" and r["draft"]["new_customer"]   # unknown name: new customer, no question
     r = say("saat hazaar do sau")
-    # one question now carries the whole entry; big amounts are still spelled out digit by digit
-    assert r["awaiting"] == "confirm_new_customer" and "7 2 0 0" in r["reply"]
+    assert r["awaiting"] == "confirm" and "नया ग्राहक" in r["reply"] and "7 2 0 0" in r["reply"]
     r = say("haan")
     assert r.get("saved") and ledger.balance(ledger.find_customers("Vijay")[0]["id"]) == 7200
 
@@ -717,14 +716,37 @@ def test_no_quick_save_without_the_ai_cross_check():
     assert say("Ramesh ko dhai sau ka udhaar", sid="q7")["awaiting"] == "confirm"
 
 
-def test_new_customer_is_one_question_not_two():
-    out = say("Mohan ko sau rupaye udhaar", sid="q8")
-    assert out["awaiting"] == "confirm_new_customer" and "नया ग्राहक" in out["reply"] and "100" in out["reply"]
-    out = say("haan", sid="q8")
-    assert out.get("saved") and ledger.balance(ledger.find_customers("Mohan")[0]["id"]) == 100
-
-
 def test_fresh_demo_data_does_not_look_like_a_duplicate():
     # the example chip "Sunita ne 400 jama kiya" right after a reset must not say "already written a minute ago"
     ledger.reset_demo()
     assert say("Sunita ne 400 jama kiya", sid="fresh").get("warnings", []) == []
+
+
+# --- unknown name = new customer, no question; similar name = still ask ----------------------
+
+def test_unknown_name_becomes_a_new_customer_without_asking():
+    out = say("Mohan ko sau rupaye udhaar", sid="nc1")             # no AI: still one yes, but no "new customer?" question
+    assert out["awaiting"] == "confirm" and out["draft"]["new_customer"] and "नया ग्राहक" in out["reply"]
+    out = say("haan", sid="nc1")
+    assert out.get("saved") and ledger.balance(ledger.find_customers("Mohan")[0]["id"]) == 100
+
+
+def test_unknown_name_quick_saves_in_one_sentence(monkeypatch):
+    _ai_agrees(monkeypatch)
+    out = say("Mohan ko sau rupaye udhaar", sid="nc2")
+    assert out.get("saved") and out.get("quick") and "नया ग्राहक" in out["reply"]
+    assert ledger.balance(ledger.find_customers("Mohan")[0]["id"]) == 100
+
+
+def test_galat_after_a_quick_new_customer_removes_the_customer_too(monkeypatch):
+    _ai_agrees(monkeypatch)
+    say("Mohan ko sau rupaye udhaar", sid="nc3")
+    say("galat", sid="nc3")
+    assert ledger.find_customers("Mohan") == []                     # no junk customer left behind
+
+
+def test_similar_name_still_asks():
+    out = say("Sunil ne 300 jama kiya", sid="nc4")                  # Sunil sounds like Sunita
+    assert out["awaiting"] == "which_customer" and "Sunita" in out["reply"]
+    out = say("Rmesh ko 50 ka udhaar", sid="nc5")                   # two Rameshes
+    assert out["awaiting"] == "which_customer"

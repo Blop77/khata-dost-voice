@@ -214,6 +214,17 @@ def delete_entry(entry_id: int) -> dict | None:
         return dict(row)
 
 
+def delete_customer_if_empty(customer_id: int) -> bool:
+    """Removes a customer with no live entries, e.g. one just created from a quick save the owner called wrong."""
+    with db() as conn:
+        if conn.execute("SELECT 1 FROM entries WHERE customer_id=? AND deleted_at IS NULL", (customer_id,)).fetchone():
+            return False
+        conn.execute("DELETE FROM shares WHERE customer_id=?", (customer_id,))
+        conn.execute("DELETE FROM entries WHERE customer_id=?", (customer_id,))
+        conn.execute("DELETE FROM customers WHERE id=?", (customer_id,))
+        return True
+
+
 def balance(customer_id: int) -> int:
     with db() as conn:
         row = conn.execute(
