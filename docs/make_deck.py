@@ -16,7 +16,7 @@ LINKS = {
     "video": "youtu.be/ZpQHA0AzN1M",
     "live": "khata-dost-voice.vercel.app",
 }
-OUT = Path(__file__).resolve().parent / "Khata_Dost_pitch.pdf"
+OUT = Path(__file__).resolve().parent / "Khata_Dost_pitch_round2.pdf"  # the finale deck PDF is exported from the PPTX
 W, H = landscape((540, 960))  # 16:9
 GREEN, RED, INK, MUTED = colors.HexColor("#14532d"), colors.HexColor("#b91c1c"), colors.HexColor("#1b1a17"), colors.HexColor("#5f5a50")
 

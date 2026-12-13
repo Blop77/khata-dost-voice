@@ -7,6 +7,7 @@
 [![Live app](https://img.shields.io/badge/Live_app-khata--dost--voice.vercel.app-111?style=for-the-badge&logo=vercel)](https://khata-dost-voice.vercel.app)
 [![Demo video](https://img.shields.io/badge/Demo-2:47-ff0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/ZpQHA0AzN1M)
 [![Pitch deck](https://img.shields.io/badge/Pitch_deck-PPTX-f2c14e?style=for-the-badge&logo=microsoftpowerpoint&logoColor=black)](docs/Khata_Dost_pitch.pptx)
+[![Pitch deck PDF](https://img.shields.io/badge/Pitch_deck-PDF-f2c14e?style=for-the-badge&logo=adobeacrobatreader&logoColor=black)](docs/Khata_Dost_pitch.pdf)
 
 [![check](https://github.com/Blop77/khata-dost-voice/actions/workflows/check.yml/badge.svg)](https://github.com/Blop77/khata-dost-voice/actions/workflows/check.yml)
 ![tests](https://img.shields.io/badge/tests-205_passing-4cc38a)
@@ -137,7 +138,7 @@ mic ─▶ Sarvam saaras STT (or browser speech) ─▶ rule parser ─┐
 | `say-khata/` | **Say Khata**, the main UI (home page `/`, and the Vercel link): one glowing mark, the "Khata" wake word |
 | `web/` | The earlier Khata Dost UI, now at `/classic`, the customer page `/c.html`, and the original voice starter at `/starter.html` |
 | `tests/` | Keyless tests for parsing and the conversation (`pytest`) |
-| `docs/` | Pitch deck (`Khata_Dost_pitch.pptx`, built by `make_pptx.js`), the older PDF deck and the demo script |
+| `docs/` | Pitch deck: `Khata_Dost_pitch.pptx` (built by `make_pptx.js`) and the same deck as `Khata_Dost_pitch.pdf`; the demo script |
 
 ## What was built when
 
