@@ -190,7 +190,10 @@
 <script src="i18n.js?v=22" defer></script>
 <script src="motion.js?v=22" defer></script>
 <script src="khata.js?v=22" defer></script>
-<script defer>
+<script>
+  // Phones: the mic dock is pinned to the bottom of the screen. Lift it out of the talk card so the card's
+  // entrance animation can't drag it along.
+  if (matchMedia("(max-width: 600px)").matches) document.body.appendChild(document.querySelector(".dock"));
   // Close the customer sheet with Escape, and keep the page from scrolling behind it.
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { const d = document.getElementById("detail"); if (!d.hidden) d.hidden = true; } });
   new MutationObserver(() => document.body.classList.toggle("sheet-open", !document.getElementById("detail").hidden))
