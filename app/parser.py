@@ -253,6 +253,27 @@ GIVEN = ["udhaar diya", "udhaar gaya", "उधार दिया", "उधा�
          "udhaar", "उधार", "credit", "ಸಾಲ ಕೊಟ್ಟೆ", "ಸಾಲ ಕೊಟ್ಟಿದ್ದು", "ಸಾಲ", "saala"]
 
 
+PAID_ASK = ["who has paid", "who paid", "who all paid", "who has cleared", "who cleared", "who settled", "paid me",
+            "kisne diya", "kisne diye", "kisne paise", "kisne paisa", "kisne jama", "kisne chuka", "kis kis ne",
+            "किसने", "किस किस ने", "किस-किस ने", "kaun kaun ne", "कौन कौन ने", "chukti", "chukta", "chukaya", "chukay",
+            "चुकती", "चुकता", "चुकाया", "चुकाई", "चुकाए", "चुकी", "chuki", "kiski udhari", "किसकी उधारी", "kiska udhaar",
+            "कोणी दिले", "कोणी पैसे", "ಯಾರು ಕೊಟ್ಟರು", "ಯಾರು ಹಣ ಕೊಟ್ಟ", "ಯಾರು ಜಮಾ", "ಚುಕ್ತಾ"]
+PAID_HINT = ["paid", "diya", "diye", "दिया", "दिए", "दिये", "jama", "जमा", "paise", "पैसे", "paisa", "पैसा", "chuk",
+             "चुक", "udhari", "उधारी", "cleared", "settled", "दिले", "ಕೊಟ್ಟ", "ಜಮಾ", "ಚುಕ್ತಾ"]
+WHO = ["who", "kisne", "kis ", "kiski", "kiska", "kaun", "किसने", "किस ", "किसकी", "किसका", "कौन", "कोणी", "ಯಾರು"]
+
+
+def is_paid_query(text: str) -> bool:
+    """"Who has paid me?", "kiski udhari chukti hui", "kisne paise diye": a question about payments received,
+    not a list of who still owes."""
+    low = " " + re.sub(r"[,.!?।]+", " ", text.lower()) + " "
+    if any(w in low for w in ("baaki", "बाकी", "owe", "ಬಾಕಿ")) and not any(w in low for w in ("chuk", "चुक", "paid")):
+        return False
+    strong = ("chukti", "chukta", "चुकती", "चुकता", "who has paid", "who paid", "paid me", "kisne", "किसने", "ಚುಕ್ತಾ")
+    return (any(w in low for w in PAID_ASK) and (any(w in low for w in strong) or any(w in low for w in PAID_HINT))) \
+        or (any(w in low for w in WHO) and any(w in low for w in PAID_HINT) and "udhaar diya" not in low)
+
+
 def parse_summary(text: str) -> dict | None:
     """Questions about totals for a period: "is mahine kitna jama hua", "How much money did I receive this month?"."""
     low = " " + re.sub(r"[,.!?।]+", " ", text.lower()) + " "
@@ -658,6 +679,10 @@ def understand(text: str, has_draft: bool = False, today: date | None = None) ->
         amount = sum(l["price"] for l in lines)
         items = ", ".join(f"{l['item']}{' ' + l['qty'] if l['qty'] else ''} ₹{l['price']}" for l in lines)
     due = parse_due(text, today)
+    if amount is None and not has_draft and is_paid_query(text):
+        period = next((p for p in ("today", "week", "month") if any(w in " " + text.lower() + " " for w in PERIODS[p])), None)
+        return {"intent": "paid_query", "customer_name": None, "entry_type": "jama", "amount_rupees": None,
+                "items": None, "item_fixes": [], "due_date": None, "period": period or "all"}
     summary = parse_summary(text) if amount is None and not name else None
     if summary and summary.get("dues"):
         return {"intent": "dues_query", "customer_name": None, "entry_type": None, "amount_rupees": None,

@@ -90,6 +90,13 @@ T = {
                      "en-IN": "{a} or {b}? Please say the amount again."},
     "cancelled": {"hi-IN": "ठीक है, नहीं लिखा।", "mr-IN": "ठीक आहे, लिहिले नाही.", "en-IN": "Okay, not saved."},
     "dues_none": {"hi-IN": "किसी का पैसा बाकी नहीं है।", "mr-IN": "कोणाचेही पैसे बाकी नाहीत.", "en-IN": "Nobody owes you anything."},
+    "paid": {"hi-IN": "{period} {count} लोगों ने पैसे दिए: {list}।{cleared}",
+             "mr-IN": "{period} {count} जणांनी पैसे दिले: {list}.{cleared}",
+             "en-IN": "{period}, {count} people paid you: {list}.{cleared}"},
+    "paid_cleared": {"hi-IN": " {names} का खाता पूरा चुकता है।", "mr-IN": " {names} यांचे खाते पूर्ण चुकते झाले.",
+                     "en-IN": " {names} fully cleared their khata."},
+    "paid_none": {"hi-IN": "{period} किसी ने पैसे नहीं दिए।", "mr-IN": "{period} कोणीही पैसे दिले नाहीत.",
+                  "en-IN": "{period}, nobody has paid you yet."},
     "dues": {"hi-IN": "{count} लोगों के कुल {total} बाकी। {top}।", "mr-IN": "{count} जणांचे एकूण {total} बाकी. {top}.",
              "en-IN": "{count} people owe you {total} in total. {top}."},
     "customer": {"hi-IN": "{name} का कुल बाकी {balance}।{last}", "mr-IN": "{name} यांचे एकूण बाकी {balance}.{last}",
@@ -151,6 +158,9 @@ T = {
     "not_heard": {"hi-IN": "आवाज़ साफ़ नहीं आई, फिर से बोलिए।", "mr-IN": "आवाज स्पष्ट आला नाही, पुन्हा सांगा.",
                   "en-IN": "I couldn't hear that clearly, please say it again."},
 }
+T["paid"]["kn-IN"] = "{period} {count} ಜನ ಹಣ ಕೊಟ್ಟಿದ್ದಾರೆ: {list}.{cleared}"
+T["paid_cleared"]["kn-IN"] = " {names} ಅವರ ಲೆಕ್ಕ ಪೂರ್ತಿ ಚುಕ್ತಾ."
+T["paid_none"]["kn-IN"] = "{period} ಯಾರೂ ಹಣ ಕೊಟ್ಟಿಲ್ಲ."
 for _key, _text in {'readback': '{name}, {type} {amount}{items}{due}. ಬರೆಯಲಾ?', 'due': ', {day} {d} {month} ಒಳಗೆ', 'saved': 'ಬರೆದೆ. {name} ಅವರ ಒಟ್ಟು ಬಾಕಿ {balance}.', 'saved_clear': 'ಬರೆದೆ. {name} ಅವರ ಲೆಕ್ಕ ಪೂರ್ತಿ ಚುಕ್ತಾ ಆಯಿತು.', 'saved_advance': 'ಬರೆದೆ. {name} ಅವರ {balance} ಮುಂಗಡ ಜಮಾ ಇದೆ.', 'new_customer': ' ಹೊಸ ಗ್ರಾಹಕರನ್ನು ಸೇರಿಸಿದೆ.', 'ask_amount': '{name} ಅವರಿಗೆ ಎಷ್ಟು?', 'ask_type': '{name} ಸಾಲ ತಗೊಂಡರಾ, ಅಥವಾ ಹಣ ಕೊಟ್ಟರಾ?', 'ask_name': 'ಯಾರ ಹೆಸರಿಗೆ ಬರೆಯಲಿ?', 'which': 'ಯಾರು? {options}', 'confirm_new': '{name} ಹೊಸ ಗ್ರಾಹಕರು. ಸರಿನಾ?', 'amount_check': '{a} ಅಥವಾ {b}? ಮತ್ತೆ ಮೊತ್ತ ಹೇಳಿ.', 'cancelled': 'ಸರಿ, ಬರೆಯಲಿಲ್ಲ.', 'dues_none': 'ಯಾರದ್ದೂ ಬಾಕಿ ಇಲ್ಲ.', 'dues': '{count} ಜನರಿಂದ ಒಟ್ಟು {total} ಬಾಕಿ. {top}.', 'customer': '{name} ಅವರ ಒಟ್ಟು ಬಾಕಿ {balance}.{last}', 'customer_last': ' ಕೊನೆಯದು: {amount} {type}.', 'unknown_customer': '{name} ಎಂಬ ಗ್ರಾಹಕರು ಸಿಗಲಿಲ್ಲ.', 'undo_confirm': '{name} ಅವರ {amount} {type} ತೆಗೆಯಲಾ?', 'undone': 'ತೆಗೆದೆ. {name} ಅವರ ಬಾಕಿ ಈಗ {balance}.', 'nothing_to_undo': 'ತೆಗೆಯಲು ಯಾವುದೇ ಎಂಟ್ರಿ ಇಲ್ಲ.', 'reminders_none': 'ಇವತ್ತು ಯಾರದ್ದೂ ತಾರೀಖು ಇಲ್ಲ.', 'reminders': '{count} ಜನರ ತಾರೀಖು ಬಂದಿದೆ: {names}. ಕಳಿಸುವ ಬಟನ್ ಸ್ಕ್ರೀನ್ ಮೇಲೆ ಇದೆ.', 'one_at_a_time': 'ಒಂದೊಂದಾಗಿ ಹೇಳಿ. ಮೊದಲು {name} ಅವರದ್ದು ಹೇಳಿ.', 'which_new': '{old}, ಅಥವಾ ಹೊಸ ಗ್ರಾಹಕರು {new}?', 'summary_jama': '{period} ನಿಮಗೆ ಒಟ್ಟು {jama} ಬಂದಿದೆ, {jn} ಎಂಟ್ರಿಗಳಲ್ಲಿ.{other}', 'summary_jama_other': ' ಸಾಲ ಕೊಟ್ಟಿದ್ದು {udhaar}.', 'summary_udhaar': '{period} ಒಟ್ಟು {udhaar} ಸಾಲ ಕೊಟ್ಟಿದ್ದೀರಿ, {un} ಎಂಟ್ರಿಗಳಲ್ಲಿ.{other}', 'summary_udhaar_other': ' ಜಮಾ ಬಂದಿದ್ದು {jama}.', 'summary_both': '{period} ಜಮಾ {jama}, ಸಾಲ {udhaar}.', 'summary_none': '{period} ಯಾವುದೇ ಎಂಟ್ರಿ ಇಲ್ಲ.', 'unclear': 'ಅರ್ಥ ಆಗಲಿಲ್ಲ. ಹೀಗೆ ಹೇಳಿ: ರಮೇಶ್\u200cಗೆ ಇನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ ಸಾಲ.', 'not_heard': 'ಸರಿಯಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ, ಮತ್ತೆ ಹೇಳಿ.'}.items():
     T[_key]["kn-IN"] = _text
 
@@ -233,7 +243,7 @@ SCHEMA = {
     "type": "object",
     "properties": {
         "intent": {"type": "string", "enum": ["entry", "confirm", "cancel", "correct", "dues_query",
-                                              "customer_query", "summary_query", "undo", "reminders", "unclear"]},
+                                              "customer_query", "summary_query", "paid_query", "undo", "reminders", "unclear"]},
         "period": {"type": ["string", "null"], "enum": ["today", "week", "month", "all", None],
                    "description": "For summary_query: the time window asked about"},
         "customer_name": {"type": ["string", "null"], "description": "Customer name exactly as spoken, e.g. Ramesh or रमेश"},
@@ -260,7 +270,9 @@ Intents:
 - entry: a new udhaar (credit) or jama (payment) line, e.g. "Ramesh ko dhai sau ka udhaar", "Suresh ne 500 jama kiya".
 - confirm: yes to the pending entry (haan, ha, ok, likh do, theek hai, barobar).
 - cancel: no, without new details. correct: no/changes WITH a new detail ("nahi, teen sau", "jama tha").
-- dues_query: who owes money ("kis kis ka paisa baaki hai"). customer_query: one person's balance ("Ramesh ka hisaab").
+- paid_query: who has PAID the shop / whose udhaar got cleared ("who has paid me", "kisne paise diye",
+  "kiski udhari chukti hui"). Never dues_query for these.
+- dues_query: who still owes money ("kis kis ka paisa baaki hai"). customer_query: one person's balance ("Ramesh ka hisaab").
 - summary_query: totals for a period, e.g. "How much money did I receive this month?", "aaj kitna jama hua",
   "is hafte kitna udhaar diya". Set period (today/week/month/all) and entry_type to what they ask about
   (jama = money received, udhaar = credit given, null = both).
@@ -321,6 +333,8 @@ def merge(rules: dict, ai: dict | None) -> dict:
             out["customer_name"] = r_name  # the model kept a Marathi case ending: "रमेशला" / "Rameshla" is Ramesh
             break
     out["period"] = ai.get("period") or rules.get("period")
+    if rules["intent"] == "paid_query" and ai["intent"] != "confirm":
+        out["intent"] = "paid_query"  # "who has paid me" must never read out who still owes
     if rules["intent"] == "summary_query" and ai["intent"] in ("unclear", "dues_query", "entry"):
         out["intent"] = "summary_query"  # the rules recognised a clear period-total question
     if ai["intent"] == "unclear" and rules["intent"] == "entry" and rules.get("customer_name") and rules.get("amount_rupees"):
@@ -605,7 +619,7 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
             sess["draft"].update(customer_id=opt["id"], name=opt["name"])
             sess["options"] = []
             return {**_next_question(sess), **meta}
-        if u["intent"] not in ("dues_query", "customer_query", "summary_query", "undo", "reminders", "cancel") and not u.get("amount_rupees"):
+        if u["intent"] not in ("dues_query", "customer_query", "summary_query", "paid_query", "undo", "reminders", "cancel") and not u.get("amount_rupees"):
             names = ", ".join(o["name"] for o in sess["options"])
             return {**_reply(sess, say("which", lang, options=names)), **meta}
     if awaiting == "confirm_new_customer":
@@ -664,7 +678,7 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
             sess["awaiting"] = "amount_check"
             return {**_reply(sess, say("amount_check", lang, a=rupees(a, lang), b=rupees(b, lang))), **meta}
         return {**_next_question(sess), **meta}
-    if intent in ("dues_query", "customer_query", "summary_query", "undo", "reminders") and awaiting == "confirm":
+    if intent in ("dues_query", "customer_query", "summary_query", "paid_query", "undo", "reminders") and awaiting == "confirm":
         sess["awaiting"] = None  # the read-back is stale now; it must be heard again before saving
     if intent == "dues_query":
         owing = [c for c in ledger.customers_with_balance() if c["balance"] > 0]
@@ -674,6 +688,15 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
         total = sum(c["balance"] for c in owing)
         return {**_reply(sess, say("dues", lang, count=len(owing), total=rupees(total, lang), top=top)), **meta,
                 "view": "dues", "dues": owing}
+    if intent == "paid_query":
+        rep = ledger.payments(u.get("period") or "all")
+        period = PERIOD_WORDS[lang][rep["period"]]
+        if not rep["payers"]:
+            return {**_reply(sess, say("paid_none", lang, period=period)), **meta, "view": "dues"}
+        lst = ", ".join(f"{p['name']} {rupees(p['paid'], lang)}" for p in rep["payers"][:5])
+        cl = say("paid_cleared", lang, names=", ".join(p["name"] for p in rep["cleared"][:5])) if rep["cleared"] else ""
+        return {**_reply(sess, say("paid", lang, period=period, count=len(rep["payers"]), list=lst, cleared=cl)),
+                **meta, "view": "dues", "payments": rep}
     if intent == "summary_query":
         tot = ledger.totals(u.get("period") or "month")
         period = PERIOD_WORDS[lang][tot["period"]]

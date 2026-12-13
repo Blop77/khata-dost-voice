@@ -342,6 +342,22 @@ def totals(period: str = "month", today: date | None = None) -> dict:
     return out
 
 
+def payments(period: str = "all", today: date | None = None) -> dict:
+    """Who paid (jama) since the start of the period, most paid first, and who has now cleared their khata."""
+    start = period_start(period, today)
+    where, args = "e.deleted_at IS NULL AND e.type='jama'", []
+    if start:
+        where += " AND e.created_at >= ?"
+        args.append(start.isoformat())
+    with db() as conn:
+        rows = conn.execute(f"SELECT c.id, c.name, SUM(e.amount) AS paid, MAX(e.created_at) AS last FROM entries e "
+                            f"JOIN customers c ON c.id=e.customer_id WHERE {where} GROUP BY c.id "
+                            f"ORDER BY last DESC", args).fetchall()
+    bal = {c["id"]: c["balance"] for c in customers_with_balance()}
+    payers = [{"id": r["id"], "name": r["name"], "paid": int(r["paid"]), "balance": bal.get(r["id"], 0)} for r in rows]
+    return {"period": period, "payers": payers, "cleared": [p for p in payers if p["balance"] <= 0]}
+
+
 def due_customers(on: date | None = None) -> list[dict]:
     """Customers who still owe money and whose promised date is today or past."""
     day = (on or clock.today()).isoformat()
