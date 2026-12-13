@@ -188,3 +188,6 @@ h3 { font-size: 15px; margin: 0 0 6px; }
 .qr-title { margin: 0 0 4px; font-weight: 600; }
 .qr-box a { color: #a5b4fc; font-size: 13.5px; }
 @media (max-width: 520px) { .qr-box { flex-direction: column; text-align: center; } }
+
+/* Sanity warnings on the entry card (repeat entry, unusual amount) */
+#draftChecks .warn { color: #fbbf24; border-color: rgba(251,191,36,.45); background: rgba(251,191,36,.08); }

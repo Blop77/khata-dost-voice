@@ -107,6 +107,18 @@ T = {
     "unclear": {"hi-IN": "समझ नहीं आया। ऐसे बोलिए: रमेश को ढाई सौ का उधार।",
                 "mr-IN": "समजले नाही. असे सांगा: रमेशला अडीचशे उधार.",
                 "en-IN": "Sorry, I didn't get that. Try: Ramesh, 250 credit."},
+    "warn_duplicate": {"hi-IN": "ध्यान दें: {name} का यही {amount} {type} {mins} मिनट पहले लिखा जा चुका है।",
+                       "mr-IN": "लक्षात घ्या: {name} यांचे हेच {amount} {type} {mins} मिनिटांपूर्वी लिहिले आहे.",
+                       "en-IN": "Note: the same {amount} {type} for {name} was saved {mins} min ago.",
+                       "kn-IN": "ಗಮನಿಸಿ: {name} ಅವರ ಇದೇ {amount} {type} {mins} ನಿಮಿಷದ ಹಿಂದೆ ಬರೆಯಲಾಗಿದೆ."},
+    "warn_big_credit": {"hi-IN": "ध्यान दें: {name} के लिए ये रकम आम से बहुत बड़ी है, अब तक ज़्यादा से ज़्यादा {usual}।",
+                        "mr-IN": "लक्षात घ्या: {name} यांच्यासाठी ही रक्कम नेहमीपेक्षा खूप मोठी आहे, आतापर्यंत जास्तीत जास्त {usual}.",
+                        "en-IN": "Note: this is much bigger than usual for {name}, up to {usual} so far.",
+                        "kn-IN": "ಗಮನಿಸಿ: {name} ಅವರಿಗೆ ಇದು ಸಾಮಾನ್ಯಕ್ಕಿಂತ ತುಂಬಾ ದೊಡ್ಡ ಮೊತ್ತ, ಇಲ್ಲಿಯವರೆಗೆ ಗರಿಷ್ಠ {usual}."},
+    "warn_big_payment": {"hi-IN": "ध्यान दें: {name} का बाकी सिर्फ़ {balance} है।",
+                         "mr-IN": "लक्षात घ्या: {name} यांचे बाकी फक्त {balance} आहे.",
+                         "en-IN": "Note: {name} only owes {balance}.",
+                         "kn-IN": "ಗಮನಿಸಿ: {name} ಅವರ ಬಾಕಿ ಕೇವಲ {balance}."},
     "not_heard": {"hi-IN": "आवाज़ साफ़ नहीं आई, फिर से बोलिए।", "mr-IN": "आवाज स्पष्ट आला नाही, पुन्हा सांगा.",
                   "en-IN": "I couldn't hear that clearly, please say it again."},
 }
@@ -368,6 +380,37 @@ def session_reply(sid: str, key: str) -> dict:
     return _reply(sess, say(key, sess["lang"]))
 
 
+def entry_checks(d: dict, lang: str) -> list[tuple[str, str]]:
+    """Sanity checks on a complete draft, from the shop's own ledger: a repeat of something just saved, or an amount
+    far outside this customer's history (often a misheard zero). Spoken before the read-back; the owner still decides."""
+    cid, amount, typ = d.get("customer_id"), d.get("amount"), d.get("type")
+    if not (cid and amount and typ):
+        return []
+    lang = lang_of(lang)
+    found = []
+    mins = ledger.minutes_since_same_entry(cid, typ, amount)
+    if mins is not None:
+        found.append(("duplicate", say("warn_duplicate", lang, name=d["name"], amount=rupees(amount, lang),
+                                       type=TYPE[lang][typ], mins=mins)))
+    if typ == "udhaar":
+        usual = ledger.largest_credit(cid)
+        if usual and amount >= max(5 * usual, 1000):
+            found.append(("unusual_amount", say("warn_big_credit", lang, name=d["name"], usual=rupees(usual, lang))))
+    else:
+        owed = max(ledger.balance(cid), 0)
+        if amount >= 1000 and amount >= 2 * owed + 1000:
+            found.append(("unusual_amount", say("warn_big_payment", lang, name=d["name"], balance=rupees(owed, lang))))
+    return found
+
+
+def _confirm_reply(sess: dict) -> dict:
+    """The read-back, with any sanity warnings spoken first."""
+    d, lang = sess["draft"], sess["lang"]
+    found = entry_checks(d, lang)
+    text = " ".join([w for _, w in found] + [readback(d, lang)])
+    return _reply(sess, text, warnings=[k for k, _ in found])
+
+
 def _next_question(sess: dict) -> dict:
     """Ask for the first missing piece, else read the entry back for confirmation."""
     d, lang = sess["draft"], sess["lang"]
@@ -383,7 +426,7 @@ def _next_question(sess: dict) -> dict:
         sess["awaiting"] = "type"
         return _reply(sess, say("ask_type", lang, name=d["name"]))
     sess["awaiting"] = "confirm"
-    return _reply(sess, readback(d, lang))
+    return _confirm_reply(sess)
 
 
 def _apply(draft: dict, u: dict) -> None:
@@ -568,7 +611,7 @@ async def handle(sid: str, text: str, language_code: str | None = None) -> dict:
         return {**_reply(sess, say("reminders", lang, count=len(due), names=", ".join(c["name"] for c in due))),
                 **meta, "view": "reminders", "reminders": reminders()}
     if sess.get("draft") and awaiting == "confirm":
-        return {**_reply(sess, readback(sess["draft"], lang)), **meta}
+        return {**_confirm_reply(sess), **meta}
     return {**_reply(sess, say("unclear", lang)), **meta}
 
 

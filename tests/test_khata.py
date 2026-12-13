@@ -628,3 +628,37 @@ def test_tamil_name_with_joining_vowel_goes_straight_to_ramesh(monkeypatch):
     monkeypatch.setattr(khata, "understand", fake)
     out = asyncio.run(khata.handle("ta-live", "ரமேஷுக்கு 200 ரூபாய் கடன்.", "ta-IN"))
     assert out["draft"]["name"] == "Ramesh" and out["awaiting"] == "confirm" and "credit" in out["reply"]
+
+
+# --- duplicate-entry guard and unusual-amount alert -----------------------------------------
+
+def test_same_entry_twice_warns_but_owner_still_decides():
+    say("Ramesh ko dhai sau ka udhaar", "haan", sid="dup1")
+    out = say("Ramesh ko dhai sau ka udhaar", sid="dup2")
+    assert out["warnings"] == ["duplicate"] and "पहले लिखा" in out["reply"] and out["reply"].endswith("लिख दूँ?")
+    say("haan", sid="dup2")  # the owner heard the warning and said yes: it is saved again
+    assert ledger.balance(ledger.find_customers("Ramesh")[0]["id"]) == 1000
+
+
+def test_different_amount_is_not_a_duplicate():
+    say("Ramesh ko dhai sau ka udhaar", "haan", sid="dup3")
+    out = say("Ramesh ko teen sau ka udhaar", sid="dup4")
+    assert out.get("warnings", []) == []
+
+
+def test_much_bigger_credit_than_usual_is_flagged():
+    out = say("Ramesh ko 25000 ka udhaar", sid="big1")          # Ramesh has only ever taken up to 500
+    assert out["warnings"] == ["unusual_amount"] and "आम से" in out["reply"] and "2 5 0 0 0" in out["reply"]
+    assert say("Ramesh ko 600 ka udhaar", sid="big2").get("warnings", []) == []
+
+
+def test_payment_far_above_the_balance_is_flagged():
+    out = say("Sunita ne 8000 jama kiya", sid="big3")           # Sunita owes 800: 8000 is likely a misheard 800
+    assert out["warnings"] == ["unusual_amount"] and "800" in out["reply"]
+    assert say("Sunita ne 800 jama kiya", sid="big4").get("warnings", []) == []
+
+
+def test_warnings_in_english_and_new_customers_are_not_flagged():
+    out = say("Ramesh 25000 credit", sid="big5")
+    assert "bigger than usual" in out["reply"]
+    assert say("Mohan ko 5000 udhaar", "haan", sid="big6").get("warnings", []) == []

@@ -234,6 +234,28 @@ def customer_detail(customer_id: int) -> dict | None:
     return {**dict(c), "balance": balance(customer_id), "entries": entries}
 
 
+def minutes_since_same_entry(customer_id: int, type_: str, amount: int, within: int = 10) -> int | None:
+    """Minutes since this exact entry (same customer, type and amount) was last saved, if within `within` minutes."""
+    with db() as conn:
+        row = conn.execute("SELECT created_at FROM entries WHERE customer_id=? AND type=? AND amount=? AND deleted_at IS NULL "
+                           "ORDER BY id DESC LIMIT 1", (customer_id, type_, int(amount))).fetchone()
+    if not row:
+        return None
+    saved = datetime.fromisoformat(row["created_at"])
+    if saved.tzinfo is None:  # rows saved before times carried their offset
+        saved = saved.replace(tzinfo=clock.SHOP_TZ)
+    mins = (clock.now() - saved).total_seconds() / 60
+    return max(1, round(mins)) if 0 <= mins <= within else None
+
+
+def largest_credit(customer_id: int) -> int | None:
+    """The biggest udhaar this customer has taken so far (None if they never have)."""
+    with db() as conn:
+        row = conn.execute("SELECT MAX(amount) AS m FROM entries WHERE customer_id=? AND type='udhaar' AND deleted_at IS NULL",
+                           (customer_id,)).fetchone()
+    return row["m"]
+
+
 def share_token(customer_id: int) -> str | None:
     """The customer's private link token (made on first use). Unguessable, so customers can't see each other."""
     with db() as conn:

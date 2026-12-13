@@ -207,6 +207,11 @@ function renderHow(d) {
   else if (!tr.ai) result = t("howRulesOnly");
   else result = "✅ " + readingText(tr.used);
   row(t("howResult"), result, tr.differ && tr.differ.length ? "warn" : "ok");
+  if (d.awaiting === "confirm") {
+    const w = d.warnings || [];
+    row(t("howChecks"), w.length ? w.map((k) => (k === "duplicate" ? t("warnDuplicate") : t("warnUnusual"))).join(" · ") : t("howChecksOk"),
+        w.length ? "warn" : "ok");
+  }
   for (const f of tr.item_fixes || []) row("🔁", f);
   if (d.timing_ms) row(t("howTime"), `${(d.timing_ms.total / 1000).toFixed(1)} s` +
                        (d.timing_ms.speech_to_text ? ` (${t("howHeard").toLowerCase()} ${(d.timing_ms.speech_to_text / 1000).toFixed(1)} s)` : ""));
@@ -239,6 +244,7 @@ function render(d) {
     checks.innerHTML = "";
     if (draft.new_customer || (!draft.customer_id && d.awaiting === "confirm_new_customer")) checks.append(el("span", "", t("newCustomer")));
     for (const f of d.item_fixes || []) checks.append(el("span", "", `${t("fixed")}: ${f}`));
+    for (const w of d.warnings || []) checks.append(el("span", "warn", w === "duplicate" ? t("warnDuplicate") : t("warnUnusual")));
     $("yesBtn").hidden = !["confirm", "confirm_new_customer"].includes(d.awaiting);
   } else {
     card.hidden = true;
