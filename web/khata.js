@@ -1,5 +1,7 @@
 // Khata Dost front end: one tap to speak, read-back, then "haan" (heard automatically in hands-free mode).
 const $ = (id) => document.getElementById(id);
+// Where the API lives. Empty on the app's own server; a page hosted elsewhere sets window.KHATA_API first.
+const API = window.KHATA_API || "";
 const SESSION = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now() + Math.random());
 const BCP = { "hi-IN": "hi-IN", "mr-IN": "mr-IN", "en-IN": "en-IN", "kn-IN": "kn-IN" };
 let config = { speech: false, llm: null };
@@ -12,7 +14,7 @@ let SESSION_ID = SESSION;
 const Motion = window.Motion || { on: false, intro() {}, say: (el, t) => (el.textContent = t), draft: (c, a, v) => (a.textContent = v ? "₹" + v : "₹ ?"),
   saved: (c, s, done) => done && done(), number: (el, v, p = "") => (el.textContent = p + "₹" + Number(v).toLocaleString("en-IN")), list() {}, pop() {} };
 let listsShown = false;
-const AVATAR = ["#7c3aed", "#4f46e5", "#0891b2", "#0d9488", "#9333ea", "#2563eb", "#c026d3", "#0e7490"];
+const AVATAR = window.KHATA_AVATARS || ["#7c3aed", "#4f46e5", "#0891b2", "#0d9488", "#9333ea", "#2563eb", "#c026d3", "#0e7490"];
 const avatarColor = (name) => AVATAR[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR.length];
 function setLevel(v) { $("micWrap").style.setProperty("--level", Math.max(0, Math.min(1, v)).toFixed(3)); }
 
@@ -40,7 +42,7 @@ function speak(text, lang, onend) {
   if (player) { player.pause(); player = null; }
   if (!config.speech) return browserSpeak(text, lang, onend);
   // Sarvam streams MP3; playback starts as soon as the first bytes arrive.
-  player = new Audio(`/api/tts?${new URLSearchParams({ text, lang })}`);
+  player = new Audio(`${API}/api/tts?${new URLSearchParams({ text, lang })}`);
   player.onended = () => onend && onend();
   player.onerror = () => browserSpeak(text, lang, onend);
   player.play().catch(() => browserSpeak(text, lang, onend));
@@ -185,7 +187,7 @@ async function sendTurn(form) {
   form.append("ui_lang", UI_CODE[I.lang] || "hi-IN");
   form.append("quick", $("quick").checked ? "1" : "0");
   try {
-    const res = await fetch("/api/khata/turn", { method: "POST", body: form });
+    const res = await fetch(API + "/api/khata/turn", { method: "POST", body: form });
     let data;
     try { data = await res.json(); } catch (_) { throw new Error(t("offline") + " (" + res.status + ")"); } // e.g. a proxy's HTML error page
     if (!res.ok) throw new Error(data.detail || res.statusText);
@@ -320,7 +322,7 @@ function render(d) {
 }
 
 async function refreshLedger(flashId) {
-  const data = await (await fetch("/api/khata/ledger")).json();
+  const data = await (await fetch(API + "/api/khata/ledger")).json();
   $("shop").textContent = data.shop;
   Motion.number($("totalDue"), data.total_due);
   $("windowNote").textContent = data.reminder_window_open ? t("windowOpen") : t("windowClosed");
@@ -367,7 +369,7 @@ async function refreshLedger(flashId) {
     }
     if (config.speech) {
       const dl = el("a", "act", t("voiceNote"));
-      dl.href = `/api/tts?${new URLSearchParams({ text: r.text, lang: r.language })}`;
+      dl.href = `${API}/api/tts?${new URLSearchParams({ text: r.text, lang: r.language })}`;
       dl.download = `yaad-${r.name}.mp3`;
       actions.append(dl);
     }
@@ -378,7 +380,7 @@ async function refreshLedger(flashId) {
 }
 
 async function showDetail(id) {
-  const c = await (await fetch(`/api/khata/customer/${id}`)).json();
+  const c = await (await fetch(`${API}/api/khata/customer/${id}`)).json();
   const box = $("detail");
   box.hidden = false;
   box.dataset.id = id;
@@ -389,8 +391,8 @@ async function showDetail(id) {
   $("detailConsent").checked = !!c.reminder_consent;
   $("detailConsentAt").textContent = c.consent_at ? `${t("saidYesAt")}: ${new Date(c.consent_at).toLocaleString(t("locale"))}` : "";
   // The customer's own read-only page, as a QR code for the counter.
-  $("detailQr").src = `/api/khata/customer/${id}/qr.png?t=${Date.now()}`;
-  fetch(`/api/khata/customer/${id}/share`).then((r) => r.json()).then((s) => { $("detailQrLink").href = s.path; }).catch(() => {});
+  $("detailQr").src = `${API}/api/khata/customer/${id}/qr.png?t=${Date.now()}`;
+  fetch(`${API}/api/khata/customer/${id}/share`).then((r) => r.json()).then((s) => { $("detailQrLink").href = s.path.startsWith("/") ? API + s.path : s.path; }).catch(() => {});
   const ul = $("detailEntries");
   ul.innerHTML = "";
   for (const e of c.entries) {
@@ -427,16 +429,16 @@ $("detailForm").onsubmit = async (e) => {
   form.append("phone", $("detailPhone").value.trim());
   form.append("language", $("detailLang").value);
   form.append("consent", $("detailConsent").checked ? "true" : "false");
-  await fetch(`/api/khata/customer/${id}`, { method: "POST", body: form });
+  await fetch(`${API}/api/khata/customer/${id}`, { method: "POST", body: form });
   await showDetail(id);
   refreshLedger();
 };
 $("resetDemo").onclick = async () => {
-  let res = await fetch("/api/khata/reset-demo", { method: "POST" });
+  let res = await fetch(API + "/api/khata/reset-demo", { method: "POST" });
   if (res.status === 403) { // public link: the owner sets RESET_PIN
     const form = new FormData();
     form.append("pin", prompt("Reset PIN") || "");
-    res = await fetch("/api/khata/reset-demo", { method: "POST", body: form });
+    res = await fetch(API + "/api/khata/reset-demo", { method: "POST", body: form });
   }
   if (res.ok) location.reload(); else setStatus(t("resetFailed") + " (" + res.status + ")");
 };
@@ -472,7 +474,7 @@ function switchLang(next) {
 }
 
 (async function init() {
-  config = await (await fetch("/api/config")).json();
+  config = await (await fetch(API + "/api/config")).json();
   const notes = [];
   renderModes();
   I.apply();
