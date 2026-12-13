@@ -33,6 +33,10 @@
       howChecksOk: "✅ दोहराई नहीं · रकम आम सीमा में",
       quickLabel: "⚡ एक बार में सेव (ग़लत हो तो \"ग़लत\" बोलें)", howQuick: "⚡ एक बार में सेव: दोनों एक मत, जाना-पहचाना ग्राहक, आम रकम",
       howRulesOnly: "सिर्फ़ नियमों से", howNothing: "कुछ समझ नहीं आया", howTime: "समय", fAmount: "रकम", fType: "उधार/जमा", fName: "नाम",
+      nudges: ["हैलो? आप हैं? {what} लिख दूँ, या छोड़ दूँ?", "चाय पीने गए क्या? {what} आपका इंतज़ार कर रहा है।",
+               "मैं यहीं हूँ, खाता खुला है। \"हाँ\" बोलें तो लिख दूँ, \"नहीं\" बोलें तो भूल जाऊँ।", "ग्राहक तो चला गया होगा… {what} लिख दूँ?"],
+      nudgeWhat: "{name} का {amount}", nudgeGeneric: "हैलो? मैं अभी भी आपके जवाब का इंतज़ार कर रहा हूँ।",
+      nudgeLast: "ठीक है, ये एंट्री अभी बिना लिखे रखी है। फ़ुर्सत हो तो \"हाँ\" बोल दीजिए।",
       locale: "hi-IN", speechLang: "hi-IN",
     },
     en: {
@@ -66,6 +70,10 @@
       howChecksOk: "✅ Not a repeat · amount in the usual range",
       quickLabel: "⚡ Quick save (say \"wrong\" to undo)", howQuick: "⚡ Saved in one go: both agree, known customer, usual amount",
       howRulesOnly: "Rules only", howNothing: "Nothing understood", howTime: "Time", fAmount: "amount", fType: "credit/paid", fName: "name",
+      nudges: ["Hello? Still there? Shall I save {what}, or forget it?", "Gone for a chai break? {what} is waiting for you.",
+               "I'm still here with the khata open. Say \"yes\" to save it, \"no\" to drop it.", "The customer has probably left… shall I save {what}?"],
+      nudgeWhat: "{name}'s {amount}", nudgeGeneric: "Hello? I'm still waiting for your answer.",
+      nudgeLast: "Okay, I've kept this entry unsaved. Say \"yes\" whenever you're free.",
       locale: "en-IN", speechLang: "en-IN",
     },
     kn: {
@@ -99,6 +107,10 @@
       howChecksOk: "✅ ಪುನರಾವರ್ತನೆ ಅಲ್ಲ · ಮೊತ್ತ ಸಾಮಾನ್ಯ ಮಿತಿಯಲ್ಲಿ",
       quickLabel: "⚡ ಒಂದೇ ಸಲ ಸೇವ್ (ತಪ್ಪಾದರೆ \"ತಪ್ಪು\" ಅನ್ನಿ)", howQuick: "⚡ ಒಂದೇ ಸಲ ಸೇವ್: ಎರಡೂ ಒಪ್ಪಿವೆ, ಗೊತ್ತಿರುವ ಗ್ರಾಹಕರು, ಸಾಮಾನ್ಯ ಮೊತ್ತ",
       howRulesOnly: "ನಿಯಮ ಮಾತ್ರ", howNothing: "ಏನೂ ಅರ್ಥವಾಗಲಿಲ್ಲ", howTime: "ಸಮಯ", fAmount: "ಮೊತ್ತ", fType: "ಸಾಲ/ಜಮಾ", fName: "ಹೆಸರು",
+      nudges: ["ಹಲೋ, ಇದ್ದೀರಾ? {what} ಬರೆಯಲಾ, ಬಿಡಲಾ?", "ಟೀ ಕುಡಿಯಲು ಹೋದ್ರಾ? {what} ನಿಮಗಾಗಿ ಕಾಯ್ತಾ ಇದೆ.",
+               "ನಾನು ಇಲ್ಲೇ ಇದ್ದೀನಿ, ಖಾತೆ ತೆರೆದಿದೆ. \"ಹೌದು\" ಅಂದ್ರೆ ಬರೆಯುತ್ತೇನೆ, \"ಇಲ್ಲ\" ಅಂದ್ರೆ ಬಿಡ್ತೀನಿ.", "ಗ್ರಾಹಕರು ಹೋಗಿರಬಹುದು… {what} ಬರೆಯಲಾ?"],
+      nudgeWhat: "{name} ಅವರ {amount}", nudgeGeneric: "ಹಲೋ? ನಾನು ಇನ್ನೂ ನಿಮ್ಮ ಉತ್ತರಕ್ಕೆ ಕಾಯ್ತಿದ್ದೀನಿ.",
+      nudgeLast: "ಸರಿ, ಈ ಎಂಟ್ರಿಯನ್ನು ಬರೆಯದೆ ಇಟ್ಟಿದ್ದೇನೆ. ಬಿಡುವಾದಾಗ \"ಹೌದು\" ಅನ್ನಿ.",
       locale: "kn-IN", speechLang: "kn-IN",
     },
   };

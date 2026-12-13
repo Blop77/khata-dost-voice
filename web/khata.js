@@ -143,9 +143,41 @@ function micIdle() {
   $("micLabel").textContent = t("mic");
 }
 
+// ---------- nudges when nobody answers ----------
+// The app asked something ("save it?") and heard nothing: a friendly nudge after 15 s, one last line after 30 s more.
+// It never saves on its own; silence is not a yes. Any tap, typing or speech cancels it.
+const NUDGE_FIRST_MS = 15000, NUDGE_LAST_MS = 30000;
+let nudgeTimer = null, lastReply = null;
+function clearNudge() { clearTimeout(nudgeTimer); nudgeTimer = null; }
+function scheduleNudge(data) {
+  clearNudge();
+  if (!data || !data.awaiting) return;
+  const waitingFor = data.awaiting;
+  let step = 0;
+  const fire = () => {
+    if (state.awaiting !== waitingFor) return;                    // already answered
+    if (state.busy || rec) { nudgeTimer = setTimeout(fire, 5000); return; } // mid-sentence: try again shortly
+    const d = lastReply && lastReply.draft;
+    const what = d && d.name && d.amount ? t("nudgeWhat", { name: d.name, amount: rupees(d.amount) }) : "";
+    let text;
+    if (step === 0) {
+      const lines = t("nudges");
+      text = what ? lines[Math.floor(Math.random() * lines.length)].replaceAll("{what}", what) : t("nudgeGeneric");
+    } else text = t("nudgeLast");
+    Motion.say($("botSays"), text);
+    speak(text, state.lang, () => {
+      if (step === 1 && $("handsfree").checked) startRecording({ auto: true });  // listen once more for "haan"
+    });
+    step += 1;
+    if (step < 2) nudgeTimer = setTimeout(fire, NUDGE_LAST_MS);
+  };
+  nudgeTimer = setTimeout(fire, NUDGE_FIRST_MS);
+}
+
 // ---------- talking to the server ----------
 async function sendTurn(form) {
   if (state.busy) return;
+  clearNudge();
   state.busy = true;
   $("mic").classList.add("busy");
   setStatus(t("thinking"));
@@ -158,9 +190,11 @@ async function sendTurn(form) {
     try { data = await res.json(); } catch (_) { throw new Error(t("offline") + " (" + res.status + ")"); } // e.g. a proxy's HTML error page
     if (!res.ok) throw new Error(data.detail || res.statusText);
     render(data);
+    lastReply = data;
     const secs = data.timing_ms ? ` · ${(data.timing_ms.total / 1000).toFixed(1)}s` : "";
     setStatus((data.source === "ai+rules" ? t("checkedBoth") : t("checkedRules")) + secs);
     speak(data.reply, data.lang, () => {
+      scheduleNudge(data);
       // Hands-free: after a read-back, listen for "haan" without another tap.
       if ($("handsfree").checked && ["confirm", "confirm_new_customer", "undo_confirm", "which_customer", "amount_check"].includes(data.awaiting)) {
         startRecording({ auto: true });
@@ -375,7 +409,8 @@ async function showDetail(id) {
 // Quick save is remembered per browser (on unless the owner turned it off).
 try { $("quick").checked = localStorage.getItem("khata-quick") !== "0"; } catch (e) { /* private mode: keep the default */ }
 $("quick").onchange = () => { try { localStorage.setItem("khata-quick", $("quick").checked ? "1" : "0"); } catch (e) { /* ignore */ } };
-$("mic").onclick = () => (rec ? stopRecording() : startRecording());
+$("mic").onclick = () => { clearNudge(); rec ? stopRecording() : startRecording(); };
+$("text").addEventListener("input", clearNudge);
 $("yesBtn").onclick = () => sendText("haan");
 $("noBtn").onclick = () => sendText("nahi");
 $("typed").onsubmit = (e) => {

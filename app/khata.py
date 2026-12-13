@@ -32,6 +32,13 @@ def set_quick(sid: str, on: bool) -> None:
     session(sid)["quick"] = bool(on)
 
 
+def lock_language(sid: str, ui_lang: str | None) -> None:
+    """The screen language decides the reply language: an English screen answers in English even to Hindi speech."""
+    if ui_lang in TEMPLATE_LANGS:
+        sess = session(sid)
+        sess["locked_lang"] = sess["lang"] = ui_lang
+
+
 def prefer_language(sid: str, ui_lang: str | None) -> None:
     """A fresh conversation starts in the screen's language (the Hindi/English switch)."""
     sess = session(sid)
@@ -532,7 +539,9 @@ async def handle(sid: str, text: str, language_code: str | None = None) -> dict:
     rules, ai = await understand(sess, text)
     u = merge(rules, ai)
     # Short replies ("haan", "nahi, 400", "doodhwala") say little about language: keep the conversation's.
-    if len(parser.tokens(text)) >= 3:
+    if sess.get("locked_lang"):
+        sess["lang"] = sess["locked_lang"]  # the owner picked a screen language: always answer in it
+    elif len(parser.tokens(text)) >= 3:
         guess = parser.script_language(text)
         # Speech recognition knows the spoken language best; for typed text the word-based guess beats the model,
         # which tends to call Roman-script Hinglish ("is mahine kitna jama hua") English.

@@ -123,7 +123,7 @@ async def khata_turn(
 ):
     """One spoken (or typed) turn of the ledger conversation. ui_lang (hi-IN / en-IN) is the screen language,
     used as the starting reply language until the owner's own speech says otherwise."""
-    khata.prefer_language(session, ui_lang)
+    khata.lock_language(session, ui_lang)
     if quick is not None:
         khata.set_quick(session, quick != "0")
     _limit(request, "turn", 30)

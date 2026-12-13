@@ -784,3 +784,31 @@ def test_itemized_entry_can_quick_save_when_both_readers_agree(monkeypatch):
     _ai_agrees(monkeypatch)
     out = say("Ramesh ko aata saath rupaye, cheeni assi rupaye udhaar", sid="li2")
     assert out.get("quick") and out["saved"]["entry"]["amount"] == 140
+
+
+# --- the screen language decides the reply language ---------------------------------------------
+
+def test_english_screen_replies_in_english_even_to_hindi():
+    khata.lock_language("lk1", "en-IN")
+    out = say("रमेश को ढाई सौ का उधार", sid="lk1")
+    assert "credit of 250 rupees" in out["reply"] and "Shall I save it?" in out["reply"]
+
+
+def test_kannada_screen_replies_in_kannada_even_to_hinglish():
+    khata.lock_language("lk2", "kn-IN")
+    out = say("Sunita ne teen sau jama kiya", sid="lk2")
+    assert "ಬರೆಯಲಾ" in out["reply"] and "ಜಮಾ" in out["reply"]
+
+
+def test_hindi_screen_replies_in_hindi_even_to_english():
+    khata.lock_language("lk3", "hi-IN")
+    out = say("Ramesh paid 300", sid="lk3")
+    assert "लिख दूँ" in out["reply"]
+
+
+def test_api_locks_replies_to_the_screen_language():
+    from fastapi.testclient import TestClient
+    from app import main
+    r = TestClient(main.app).post("/api/khata/turn", data={"session": "lk-api", "text": "रमेश को ढाई सौ का उधार",
+                                                           "ui_lang": "en-IN"}).json()
+    assert "credit of 250 rupees" in r["reply"] and r["lang"] == "en-IN"
