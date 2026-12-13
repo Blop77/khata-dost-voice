@@ -812,3 +812,13 @@ def test_api_locks_replies_to_the_screen_language():
     r = TestClient(main.app).post("/api/khata/turn", data={"session": "lk-api", "text": "रमेश को ढाई सौ का उधार",
                                                            "ui_lang": "en-IN"}).json()
     assert "credit of 250 rupees" in r["reply"] and r["lang"] == "en-IN"
+
+
+def test_quick_save_reply_says_the_items(monkeypatch):
+    _ai_agrees(monkeypatch)
+    out = say("Ramesh ko aata saath rupaye, cheeni assi rupaye udhaar", sid="qi1")
+    assert out.get("quick") and "(aata 60, cheeni 80)" in out["reply"]
+    out = say("Sunita ko 2 packet chips, 40 rupaye udhaar", sid="qi2")     # one item: named, no prices to list
+    assert out.get("quick") and "(chips 2 packet)" in out["reply"]
+    out = say("Ganesh ko 100 rupaye udhaar", sid="qi3")                     # no items: nothing extra
+    assert out.get("quick") and "(" not in out["reply"].split("ग़लत")[0]

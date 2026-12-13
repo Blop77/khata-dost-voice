@@ -122,10 +122,10 @@ T = {
     "unclear": {"hi-IN": "समझ नहीं आया। ऐसे बोलिए: रमेश को ढाई सौ का उधार।",
                 "mr-IN": "समजले नाही. असे सांगा: रमेशला अडीचशे उधार.",
                 "en-IN": "Sorry, I didn't get that. Try: Ramesh, 250 credit."},
-    "quick_saved": {"hi-IN": "लिख दिया: {name}, {type} {amount}। कुल बाकी {balance}।",
-                    "mr-IN": "लिहिले: {name}, {type} {amount}. एकूण बाकी {balance}.",
-                    "en-IN": "Saved: {name}, {type} {amount}. Total due {balance}.",
-                    "kn-IN": "ಬರೆದೆ: {name}, {type} {amount}. ಒಟ್ಟು ಬಾಕಿ {balance}."},
+    "quick_saved": {"hi-IN": "लिख दिया: {name}, {type} {amount}{items}। कुल बाकी {balance}।",
+                    "mr-IN": "लिहिले: {name}, {type} {amount}{items}. एकूण बाकी {balance}.",
+                    "en-IN": "Saved: {name}, {type} {amount}{items}. Total due {balance}.",
+                    "kn-IN": "ಬರೆದೆ: {name}, {type} {amount}{items}. ಒಟ್ಟು ಬಾಕಿ {balance}."},
     "undo_hint": {"hi-IN": " ग़लत हो तो \"ग़लत\" बोलिए।", "mr-IN": " चूक असेल तर \"चूक\" म्हणा.",
                   "en-IN": " Say \"wrong\" to undo.", "kn-IN": " ತಪ್ಪಾದರೆ \"ತಪ್ಪು\" ಅನ್ನಿ."},
     "confirm_new_entry": {"hi-IN": "{name} नया ग्राहक है: {type} {amount}। लिख दूँ?",
@@ -504,8 +504,10 @@ def _save(sess: dict, heard: str, quick: bool = False) -> dict:
         text += T["new_customer"][lang_of(lang)]
     if quick:  # nobody said "haan", so say exactly what was written, and how to take it back
         L = lang_of(lang)
+        # Nobody looked at a read-back, so say the items too: "(aata 60, cheeni 80)" or "(chips 2 packet)".
+        said_items = (", ".join(f"{l['item']} {l['price']}" for l in d["lines"]) if d.get("lines") else d.get("items"))
         text = say("quick_saved", lang, name=d["name"], type=TYPE_BEFORE[L][d["type"]], amount=rupees(d["amount"], L),
-                   balance=rupees(max(bal, 0), L)) + (T["new_customer"][L] if new else "") + T["undo_hint"][L]
+                   items=f" ({said_items})" if said_items else "", balance=rupees(max(bal, 0), L)) + (T["new_customer"][L] if new else "") + T["undo_hint"][L]
         sess["quick_saved"] = {"entry_id": entry["id"], "at": time.time(), "new_customer_id": d["customer_id"] if new else None}
     sess.update(draft=None, awaiting=None, options=[])
     return _reply(sess, text, quick=quick, saved={"entry": entry, "balance": bal, "customer": customer,
