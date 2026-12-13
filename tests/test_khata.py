@@ -1182,3 +1182,78 @@ def test_moving_on_from_the_send_question_sends_nothing(window_open):
     say("Sunita ko reminder bhejo", sid="sc")
     out = say("Ganesh ko 100 udhaar", sid="sc")
     assert not out.get("send") and out["draft"]["name"] == "Ganesh"
+
+
+# --- undo by voice ---------------------------------------------------------------------------
+
+def test_undo_naming_a_customer_removes_their_entry_not_the_latest():
+    say("Sunita ko 100 udhaar", "haan", sid="u1")
+    say("Ganesh ko 50 udhaar", "haan", sid="u2")
+    out = say("Sunita ki entry hatao", sid="u3")
+    assert out["awaiting"] == "undo_confirm" and "Sunita" in out["reply"] and "100" in out["reply"]
+    say("haan", sid="u3")
+    assert ledger.balance(ledger.find_customers("Sunita")[0]["id"]) == 800
+    assert ledger.balance(ledger.find_customers("Ganesh")[0]["id"]) == 350
+
+
+def test_undo_removes_the_entry_it_asked_about_even_if_another_was_written_since():
+    say("Sunita ko 100 udhaar", "haan", sid="u4")
+    say("pichli entry hatao", sid="u5")  # asks about Sunita's 100
+    say("Ganesh ko 50 udhaar", "haan", sid="u6")  # another phone writes an entry meanwhile
+    say("haan", sid="u5")
+    assert ledger.balance(ledger.find_customers("Sunita")[0]["id"]) == 800
+    assert ledger.balance(ledger.find_customers("Ganesh")[0]["id"]) == 350
+
+
+def test_undoing_a_new_customers_only_entry_leaves_no_empty_customer():
+    say("Mohan ko 40 udhaar", "haan", sid="u7")
+    say("kis kis ka baaki hai", sid="u7")
+    say("pichli entry hatao", "haan", sid="u7")
+    assert not ledger.find_customers("Mohan")
+
+
+def test_undoing_an_old_customers_only_entry_keeps_the_customer():
+    ganesh = ledger.find_customers("Ganesh")[0]
+    say("pichli entry hatao", "haan", sid="u8")  # Ganesh's seed entry is the latest one
+    assert ledger.customer_detail(ganesh["id"]) is not None
+
+
+def test_saying_no_to_undo_keeps_the_entry_and_says_so():
+    out = say("pichli entry hatao", "nahi", sid="u9")
+    assert out["reply"] == "ठीक है, नहीं हटाया।" and ledger.balance(ledger.find_customers("Ganesh")[0]["id"]) == 300
+
+
+def test_a_misheard_answer_to_undo_asks_once_more():
+    say("pichli entry hatao", sid="u10")
+    assert say("Huh?", sid="u10")["awaiting"] == "undo_confirm"
+    assert say("yeah", sid="u10").get("undone")
+
+
+# --- the customer's account by voice ---------------------------------------------------------
+
+@pytest.mark.parametrize("line,name", [("गणेशचा हिशोब दाखवा", "Ganesh"), ("Show me Sunita's account", "Sunita"),
+                                       ("सुनीता का खाता दिखाओ", "Sunita"), ("ಸುನೀತಾ ಲೆಕ್ಕ ತೋರಿಸು", "Sunita")])
+def test_asking_for_an_account_opens_that_customer(line, name):
+    out = say(line, sid="acct")
+    assert out["view"] == "customer" and out["customer"]["name"] == name
+
+
+@pytest.mark.shared_names
+def test_asking_for_a_shared_first_name_mentions_both():
+    out = say("Ramesh ka hisaab batao", sid="acct2")
+    assert "Ramesh 500" in out["reply"] and "Ramesh doodhwala 80" in out["reply"]
+    assert out["customer"]["name"] == "Ramesh"
+
+
+def test_customer_page_shows_only_what_the_customer_should_see():
+    from fastapi.testclient import TestClient
+    from app import main
+    c = TestClient(main.app)
+    sunita = ledger.find_customers("Sunita")[0]
+    say("Sunita ko 100 udhaar", "haan", sid="cp")
+    say("pichli entry hatao", "haan", sid="cp")  # an undone entry must not show on her page
+    token = c.get(f"/api/khata/customer/{sunita['id']}/share").json()["token"]
+    page = c.get(f"/api/khata/c/{token}").json()
+    assert page["balance"] == 800 and len(page["entries"]) == 2
+    assert not {"phone", "reminder_consent", "heard"} & (set(page) | set().union(*page["entries"]))
+    assert c.get("/api/khata/c/not-a-real-token").status_code == 404

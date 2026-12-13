@@ -104,6 +104,10 @@ T = {
                      "en-IN": "Send {names} a reminder note? {balance} due.", "kn-IN": "{names} ಅವರಿಗೆ ನೆನಪಿನ ಮೆಸೇಜ್ ಕಳಿಸಲಾ? ಬಾಕಿ {balance}."},
     "send_again": {"hi-IN": "मैसेज भेजूँ? हाँ या नहीं बोलिए।", "mr-IN": "मेसेज पाठवू का? हो किंवा नाही सांगा.",
                    "en-IN": "Shall I send them? Say yes or no.", "kn-IN": "ಮೆಸೇಜ್ ಕಳಿಸಲಾ? ಹೌದು ಅಥವಾ ಬೇಡ ಹೇಳಿ."},
+    "undo_kept": {"hi-IN": "ठीक है, नहीं हटाया।", "mr-IN": "ठीक आहे, काढले नाही.", "en-IN": "Okay, I kept it.",
+                  "kn-IN": "ಸರಿ, ತೆಗೆಯಲಿಲ್ಲ."},
+    "undo_again": {"hi-IN": "हटाऊँ? हाँ या नहीं बोलिए।", "mr-IN": "काढू का? हो किंवा नाही सांगा.", "en-IN": "Remove it? Say yes or no.",
+                   "kn-IN": "ತೆಗೆಯಲಾ? ಹೌದು ಅಥವಾ ಬೇಡ ಹೇಳಿ."},
     "send_cancelled": {"hi-IN": "ठीक है, मैसेज नहीं भेजा।", "mr-IN": "ठीक आहे, मेसेज पाठवला नाही.", "en-IN": "Okay, nothing sent.",
                        "kn-IN": "ಸರಿ, ಮೆಸೇಜ್ ಕಳಿಸಲಿಲ್ಲ."},
     "nothing_owed": {"hi-IN": "{name} का कुछ बाकी नहीं है, याद दिलाने की ज़रूरत नहीं।", "mr-IN": "{name} यांचे काही बाकी नाही.",
@@ -451,6 +455,21 @@ def _options(matches: list[dict], lang: str) -> list[dict]:
     return out
 
 
+def _drop_if_new_and_empty(entry: dict) -> None:
+    """Undoing the only entry of a customer who was added with it leaves no ₹0 customer behind.
+    A customer who was there before (with a phone, consent, history) is never removed."""
+    from datetime import datetime
+    c = ledger.customer_detail(entry["customer_id"])
+    if not c or c["entries"]:
+        return
+    try:
+        gap = (datetime.fromisoformat(entry["created_at"]) - datetime.fromisoformat(c["created_at"])).total_seconds()
+    except (TypeError, ValueError):
+        return
+    if 0 <= gap <= 120:  # the customer was created by this very entry
+        ledger.delete_customer_if_empty(c["id"])
+
+
 def _ask_new_customer(sess: dict) -> dict:
     """"Mohan is a new customer: credit 100. Save?": one question instead of two when the entry is complete."""
     d, lang = sess["draft"], sess["lang"]
@@ -741,13 +760,22 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
         awaiting = None  # the owner moved on ("Ramesh ko 200 udhaar"): nothing is sent, and the new request is handled
     if awaiting == "undo_confirm":
         sess["awaiting"] = None
-        if u["intent"] == "confirm" or parser.is_yes(text):
-            gone = ledger.undo_last()
+        undo_id, asked_again = sess.pop("undo_id", None), sess.pop("asked_undo_again", False)
+        if (u["intent"] == "confirm" and not parser.is_no(text)) or parser.is_yes(text):
+            # Remove exactly the entry the question named, even if another was written since
+            gone = ledger.delete_entry(undo_id) if undo_id else ledger.undo_last()
             if gone:
+                _drop_if_new_and_empty(gone)
                 return {**_reply(sess, say("undone", lang, name=gone["name"],
                                            balance=rupees(max(ledger.balance(gone["customer_id"]), 0), lang))),
                         **meta, "undone": gone}
-        return {**_reply(sess, say("cancelled", lang)), **meta}
+            return {**_reply(sess, say("nothing_to_undo", lang)), **meta}
+        if not parser.is_no(text) and u["intent"] in ("unclear", "confirm") and not asked_again:
+            sess.update(awaiting="undo_confirm", undo_id=undo_id, asked_undo_again=True)  # misheard: ask once more
+            return {**_reply(sess, say("undo_again", lang)), **meta}
+        if parser.is_no(text) or u["intent"] in ("unclear", "confirm", "cancel"):
+            return {**_reply(sess, say("undo_kept", lang)), **meta}
+        awaiting = None  # the owner moved on to something else: nothing is removed
     if awaiting in ("amount", "type", "name") and sess.get("draft") and u["intent"] in ("entry", "correct", "unclear"):
         if awaiting == "name" and not u.get("customer_name") and u["intent"] == "unclear":
             u["customer_name"] = text.strip(" ।.?")
@@ -825,6 +853,12 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
             lst = ", ".join(f'{ORDINAL[lang_of(lang)][min(i, 2)]} {rupees(max(ledger.balance(m["id"]), 0), lang_of(lang))}'
                             for i, m in enumerate(twins))
             return {**_reply(sess, say("customer_twins", lang, count=len(twins), name=twins[0]["name"], list=lst)), **meta}
+        if len(matches) > 1:
+            # "Ramesh ka hisaab" with Ramesh and Ramesh doodhwala: say both, open the one whose name was said exactly
+            lst = ", ".join(f'{m["name"]} {rupees(max(ledger.balance(m["id"]), 0), lang_of(lang))}' for m in matches[:3])
+            c = ledger.customer_detail(matches[0]["id"])
+            return {**_reply(sess, say("customer_twins", lang, count=len(matches[:3]), name=u.get("customer_name") or matches[0]["name"],
+                                       list=lst)), **meta, "view": "customer", "customer": c}
         c = ledger.customer_detail(matches[0]["id"])
         last = ""
         if c["entries"]:
@@ -834,10 +868,17 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
                 **meta, "view": "customer", "customer": c}
     if intent == "undo":
         last = ledger.recent_entries(1)
+        name = u.get("customer_name")
+        if name and not parser.is_everyone(name):
+            # "Sunita ki entry hatao": Sunita's latest entry, even if someone else's was written after it
+            ids = {m["id"] for m in ledger.find_customers(name)}
+            last = [e for e in ledger.recent_entries(200) if e["customer_id"] in ids][:1]
+            if not ids:
+                return {**_reply(sess, say("unknown_customer", lang, name=name)), **meta}
         if not last:
             return {**_reply(sess, say("nothing_to_undo", lang)), **meta}
         e = last[0]
-        sess["awaiting"] = "undo_confirm"
+        sess["awaiting"], sess["undo_id"] = "undo_confirm", e["id"]
         return {**_reply(sess, say("undo_confirm", lang, name=e["name"], amount=rupees(e["amount"], lang),
                                    type=TYPE[lang][e["type"]])), **meta}
     if intent == "send_reminders" and u.get("customer_name") and not parser.is_everyone(u["customer_name"]):

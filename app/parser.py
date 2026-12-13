@@ -213,10 +213,10 @@ def entry_type(text: str) -> str | None:
         return "jama"
     return None
 YES = ["haan", "han", "ha", "haa", "हाँ", "हां", "हा", "ok", "okay", "ओके", "theek", "thik", "ठीक", "sahi", "सही",
-       "likh do", "likho", "लिख दो", "लिखो", "yes", "ji", "जी", "ho", "हो", "बरोबर", "barobar", "save",
+       "likh do", "likho", "लिख दो", "लिखो", "yes", "yeah", "yep", "ji", "जी", "ho", "हो", "बरोबर", "barobar", "save",
        "ಹೌದು", "houdu", "haudu", "ಸರಿ", "sari", "ಹಾ", "ಹಾಂ", "ಹೂಂ", "ಓಕೆ", "ಬರೆ", "ಬರೀರಿ", "ಬರಿ", "bari", "ಆಯ್ತು", "aaytu"]
 NO = ["nahi", "nahin", "नहीं", "नही", "na", "ना", "no", "galat", "गलत", "mat", "मत", "cancel", "रहने दो", "rehne do", "nako", "नको",
-      "ಇಲ್ಲ", "illa", "ಬೇಡ", "ಬೇಡಾ", "beda", "ग़लत", "wrong", "ತಪ್ಪು", "tappu", "चूक"]
+      "ಇಲ್ಲ", "illa", "ಬೇಡ", "ಬೇಡಾ", "beda", "ग़लत", "wrong", "ತಪ್ಪು", "tappu", "चूक", "chuk"]
 # Words that say "that entry was wrong" (not just "no"): a late one offers to remove the last entry.
 WRONG = ["galat", "गलत", "ग़लत", "wrong", "mistake", "chuk", "चूक", "ತಪ್ಪು", "tappu", "galti", "गलती", "ग़लती"]
 DUES = ["kis kis", "किस किस", "किस-किस", "kiska kiska", "sabka hisaab", "सबका हिसाब", "kaun kaun", "कौन कौन",
@@ -224,7 +224,8 @@ DUES = ["kis kis", "किस किस", "किस-किस", "kiska kiska", 
         "ಯಾರ್ಯಾರು", "yaaryaaru", "ಯಾರು ಯಾರು", "ಬಾಕಿ ಇದ್ದಾರೆ", "ಬಾಕಿ ಇದೆ", "baaki iddare", "ಯಾರು ಎಷ್ಟು"]
 CUSTOMER_QUERY = ["ka hisaab", "का हिसाब", "kitna baaki", "कितना बाकी", "kitne baaki", "कितने बाकी", "ka khata",
                   "का खाता", "chi baki", "ची बाकी", "balance", "how much does", "owe me", "account of",
-                  "ಎಷ್ಟು ಬಾಕಿ", "eshtu baaki", "ಲೆಕ್ಕ", "lekka"]
+                  "ಎಷ್ಟು ಬಾಕಿ", "eshtu baaki", "ಲೆಕ್ಕ", "lekka", "हिशोब", "hishob", "hisheb", "किती बाकी", "kiti baki",
+                  "account", "khata dikhao", "खाता दिखाओ", "dakhva", "दाखवा"]
 UNDO = ["undo", "pichli entry", "पिछली entry", "पिछली एंट्री", "last entry", "galat entry", "गलत एंट्री", "hatao",
         "हटाओ", "mita do", "मिटा दो", "delete", "ಹಿಂದಿನ ಎಂಟ್ರಿ", "ಕೊನೆಯ ಎಂಟ್ರಿ", "ಎಂಟ್ರಿ ತೆಗೆ", "ಎಂಟ್ರಿ ಅಳಿಸು",
         "hindina entry", "entry tegi", "entry alisu"]
@@ -246,7 +247,8 @@ REMIND = ["yaad dila", "याद दिला", "reminder", "रिमाइं
 YES_WORDS = {"haan", "han", "ha", "haa", "haanji", "हाँ", "हां", "हा", "ok", "okay", "ओके", "theek", "thik", "ठीक", "hai", "है",
              "sahi", "सही", "likh", "likho", "लिख", "लिखो", "do", "दो", "lo", "लो", "yes", "ji", "जी", "बरोबर", "barobar",
              "save", "karo", "करो", "kar", "कर", "bilkul", "बिल्कुल", "haanji", "lihi", "लिहा", "हो", "chalega", "चलेगा",
-             "ಹೌದು", "houdu", "haudu", "ಸರಿ", "sari", "ಹಾ", "ಹಾಂ", "ಹೂಂ", "ಓಕೆ", "ಬರೆ", "ಬರೀರಿ", "ಬರಿ", "bari", "ಆಯ್ತು", "aaytu"}
+             "ಹೌದು", "houdu", "haudu", "ಸರಿ", "sari", "ಹಾ", "ಹಾಂ", "ಹೂಂ", "ಓಕೆ", "ಬರೆ", "ಬರೀರಿ", "ಬರಿ", "bari", "ಆಯ್ತು", "aaytu",
+             "yeah", "yep", "yup", "ya", "sure", "हाँजी", "हांजी"}
 
 
 # --- period totals ("how much did I receive this month?") ------------------------------------
@@ -374,6 +376,15 @@ def parse_name(text: str, has_draft: bool = False) -> str | None:
                 if j == 1 and _is_word(toks[0]):
                     name = f"{raw[0]} {name}"
                 return name.strip(" ,.")
+    if _has(text, CUSTOMER_QUERY):
+        # Marathi "गणेशचा हिशोब" / "Ganeshcha hishob", English "Sunita's account": the owner's name for an account
+        for i, tok in enumerate(toks[:4]):
+            m = re.fullmatch(r"([ऀ-ॿ]{2,})(?:चा|ची|चे)|([a-z]{3,})(?:cha|chi|che)", tok)
+            if m and tok not in STOP and tok not in {"बचा", "सोचा", "पहुँचा", "पहुंचा", "acha", "accha", "achha", "bacha"}:
+                return (m.group(1) or raw[i][:-3]).strip(" ,.")
+        m = re.search(r"\b([A-Za-z]{2,})['’]s\b", text)
+        if m:
+            return m.group(1)
     money_talk = parse_amount(text) is not None or entry_type(text) is not None or _has(text, REMIND)
     for i, tok in enumerate(toks[:3]):
         if re.search(r"(wala|vala|वाला|वाले|wali|वाली)$", tok) or not money_talk:
