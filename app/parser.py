@@ -496,11 +496,18 @@ CATALOG_HI = {"आटा": "aata", "चावल": "chawal", "दाल": "daal"
               "ಹಿಟ್ಟು": "aata", "ಉಪ್ಪು": "namak", "ಬಿಸ್ಕತ್": "biscuit", "ಸೋಪು": "sabun", "ಮೊಟ್ಟೆ": "anda", "ಟೀ": "chai patti"}
 
 
+# Roman words for catalog items whose catalog name is two words or a different word.
+CATALOG_ALIAS = {"chai": "chai patti", "chaipatti": "chai patti", "tea": "chai patti", "colddrink": "cold drink",
+                 "pepsi": "cold drink", "coke": "cold drink", "bisleri": "pani bottle"}
+
+
 def match_item(word: str) -> tuple[str, bool] | None:
     """Returns (catalog item, corrected?) for a heard word, e.g. "chicks" -> ("chips", True)."""
     w = word.lower()
     if w in CATALOG_HI:
         return CATALOG_HI[w], False
+    if w in CATALOG_ALIAS:
+        return CATALOG_ALIAS[w], False
     if w in CATALOG:
         return w, False
     if len(w) < 4 or w in STOP or not re.fullmatch(r"[a-z]+", w):
@@ -515,7 +522,12 @@ def parse_items(text: str) -> tuple[str | None, list[str]]:
     toks = tokens(text)
     items, fixes, i = [], [], 0
     while i < len(toks):
-        hit = match_item(toks[i]) if not re.fullmatch(r"[\d.,₹ ]+", toks[i]) else None
+        pair = f"{toks[i]} {toks[i + 1]}".lower() if i + 1 < len(toks) else ""
+        if pair in CATALOG:  # two-word items: "chai patti", "cold drink", "pani bottle"
+            hit = (pair, False)
+            i += 1  # the quantity is looked for around the item's last word
+        else:
+            hit = match_item(toks[i]) if not re.fullmatch(r"[\d.,₹ ]+", toks[i]) else None
         if hit:
             name, fixed = hit
             if fixed:

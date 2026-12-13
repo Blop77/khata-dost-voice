@@ -28,7 +28,7 @@
 |---|---|
 | **The problem** | Kirana owners give credit (udhaar) many times a day with both hands busy and a customer waiting. Paper entries get skipped; dues get lost. UPI never sees money that *wasn't* paid. |
 | **The product** | A fully spoken loop: say the entry → hear it read back → say "haan" → saved, balance spoken, receipt in the customer's language. |
-| **Try it now** | Open the [live app](https://khata-dost-voice.vercel.app) in Chrome, allow the mic, say **"Khata"**, then *"रमेश को ढाई सौ का उधार"*. |
+| **Try it now** | Open the [live app](https://khata-dost-voice.vercel.app) in Chrome, allow the mic, say **"Khata"**, then *"रमेश को ढाई सौ का उधार"*. The demo has two Rameshes, so it asks which one: say *"पहले वाले"*, then *"हाँ"*. |
 | **Run it yourself** | `docker compose up --build` → http://localhost:8000. No keys needed. |
 | **Why trust it** | The AI never speaks a number; a rule parser cross-checks every amount; nothing saves without a fresh spoken yes. [Details ↓](#why-you-can-trust-the-numbers) |
 | **What's not real yet** | WhatsApp Business API sending, login, multiple shops. [Full list ↓](#what-is-real-and-what-is-not) |

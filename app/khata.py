@@ -412,11 +412,23 @@ def _resolve_customer(sess: dict) -> dict | None:
         draft["customer_id"], draft["name"] = matches[0]["id"], matches[0]["name"]
         return None
     if len(matches) > 1:
-        sess["awaiting"], sess["options"] = "which_customer", [{"id": m["id"], "name": m["name"]} for m in matches[:3]]
-        return _reply(sess, say("which", lang, options=", ".join(m["name"] for m in matches[:3])))
+        sess["awaiting"], sess["options"] = "which_customer", _options(matches[:3], lang)
+        return _reply(sess, say("which", lang, options=", ".join(o["label"] for o in sess["options"])))
     # Nobody with a similar name: it's a new customer. Don't ask; the read-back says "(new customer)".
     draft["new_customer"] = True
     return None
+
+
+def _options(matches: list[dict], lang: str) -> list[dict]:
+    """The customers to choose from. Two with the very same name are told apart by what they owe."""
+    keys = [m["name_key"] for m in matches]
+    out = []
+    for m in matches:
+        label = m["name"]
+        if keys.count(m["name_key"]) > 1:
+            label += {"hi-IN": ", बाकी ", "mr-IN": ", बाकी ", "en-IN": ", owing "}.get(lang, ", ") + rupees(max(ledger.balance(m["id"]), 0), lang_of(lang))
+        out.append({"id": m["id"], "name": m["name"], "label": label})
+    return out
 
 
 def _ask_new_customer(sess: dict) -> dict:
@@ -641,7 +653,7 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
             sess["options"] = []
             return {**_next_question(sess), **meta}
         if u["intent"] not in ("dues_query", "customer_query", "summary_query", "paid_query", "undo", "reminders", "send_reminders", "cancel") and not u.get("amount_rupees"):
-            names = ", ".join(o["name"] for o in sess["options"])
+            names = ", ".join(o.get("label", o["name"]) for o in sess["options"])
             return {**_reply(sess, say("which", lang, options=names)), **meta}
     if awaiting == "confirm_new_customer":
         if u["intent"] == "confirm" or parser.is_yes(text):

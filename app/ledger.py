@@ -146,6 +146,10 @@ def find_customers(name: str, threshold: float = 0.78) -> list[dict]:
     scored = sorted(((_similar(key, r["name_key"]), r) for r in rows), key=lambda x: -x[0])
     exact = [r for s, r in scored if r["name_key"] == key]
     if exact:
+        # A bare first name is ambiguous when another customer shares it:
+        # "Ramesh" could be "Ramesh" or "Ramesh doodhwala". Offer both, exact match first.
+        if " " not in key:
+            exact += [r for s, r in scored if r["name_key"] != key and r["name_key"].split(" ")[0] == key]
         return exact
     # Tamil/Telugu/Malayalam add a joining "u" before a case ending ("ரமேஷு-க்கு"): try the name without it
     if name.strip().endswith(("ு", "ు", "ു")):
@@ -378,14 +382,17 @@ def reset_demo() -> None:
         ("Ganesh", "mr-IN", "919800000003", [("udhaar", 300, "poha, cheeni", today + timedelta(days=3), 1)]),
     ]
     now = clock.now()
+    written = []
     for name, lang, phone, entries in seed:
         c = add_customer(name, lang, phone)
         update_customer(c["id"], reminder_consent=1 if phone else 0)
-        for t, amt, items, due, days_ago in entries:
-            e = add_entry(c["id"], t, amt, items, due.isoformat() if due else None, heard="(demo data)")
-            when = (now - timedelta(days=days_ago, hours=1)).isoformat(timespec="seconds")
-            with db() as conn:
-                conn.execute("UPDATE entries SET created_at=? WHERE id=?", (when, e["id"]))
+        written += [(c["id"], *entry) for entry in entries]
+    # Oldest first, so the newest entry also has the highest id (lists and "undo" go by id).
+    for cid, t, amt, items, due, days_ago in sorted(written, key=lambda w: -w[-1]):
+        e = add_entry(cid, t, amt, items, due.isoformat() if due else None, heard="(demo data)")
+        when = (now - timedelta(days=days_ago, hours=1)).isoformat(timespec="seconds")
+        with db() as conn:
+            conn.execute("UPDATE entries SET created_at=? WHERE id=?", (when, e["id"]))
     # Customers "joined" a little before their first entry.
     with db() as conn:
         conn.execute("UPDATE customers SET created_at=?", ((now - timedelta(days=8)).isoformat(timespec="seconds"),))

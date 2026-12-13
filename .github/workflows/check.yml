@@ -36,7 +36,7 @@ jobs:
       - name: A typed Hindi entry is understood without any key
         run: |
           curl -fsS -X POST http://localhost:8000/api/khata/turn \
-            --form-string session=ci --form-string "text=Ramesh ko dhai sau ka udhaar" | tee turn.json
+            --form-string session=ci --form-string "text=Sunita ko dhai sau ka udhaar" | tee turn.json
           grep -q '"amount":250' turn.json
           grep -q '"awaiting":"confirm"' turn.json
       - if: always()

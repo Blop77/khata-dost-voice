@@ -15,9 +15,15 @@ FRI = date(2026, 11, 27)
 
 
 @pytest.fixture(autouse=True)
-def fresh_db(tmp_path, monkeypatch):
+def fresh_db(tmp_path, monkeypatch, request):
     monkeypatch.setattr(ledger, "DB_PATH", tmp_path / "khata.db")
     ledger.reset_demo()
+    if "shared_names" not in request.keywords:
+        # The demo has "Ramesh" and "Ramesh doodhwala", so a bare "Ramesh" asks which one.
+        # Most tests are about other things: give them one Ramesh, and a doodhwala with his own name.
+        with ledger.db() as conn:
+            conn.execute("UPDATE customers SET name='Mukesh doodhwala', name_key=? WHERE name='Ramesh doodhwala'",
+                         (ledger.name_key("Mukesh doodhwala"),))
     khata.SESSIONS.clear()
 
 
@@ -54,6 +60,18 @@ def test_misheard_item_is_corrected():
     assert r["items"] == "chips 2 packet" and r["item_fixes"] == ["chicks -> chips"]
 
 
+@pytest.mark.parametrize("text,items", [("Ramesh ko 120 rupaye udhaar, chai patti", "chai patti"),
+                                        ("Ramesh ko 120 ka udhaar, chai aur doodh", "chai patti, doodh"),
+                                        ("Sunita ko 40 udhaar, cold drink", "cold drink")])
+def test_two_word_items(text, items):
+    assert parser.understand(text)["items"] == items
+
+
+def test_demo_entries_are_written_oldest_first():
+    times = [e["created_at"] for e in ledger.recent_entries(10)]
+    assert times == sorted(times, reverse=True)
+
+
 def test_names_across_scripts():
     assert ledger.name_key("रमेश") == ledger.name_key("Ramesh") == ledger.name_key("Ramessh")
     assert ledger.name_key("सुनीता") == ledger.name_key("Sunita")
@@ -78,11 +96,35 @@ def test_correction_changes_only_amount():
     assert r["lang"] == "hi-IN"  # a short reply keeps the conversation language
 
 
+@pytest.mark.shared_names
 def test_ambiguous_name_asks_which():
     r = say("Rmesh ko 50 ka udhaar")
     assert r["awaiting"] == "which_customer"
     r = say("doodhwala")
     assert r["draft"]["name"] == "Ramesh doodhwala" and r["awaiting"] == "confirm"
+
+
+@pytest.mark.shared_names
+def test_exact_first_name_still_asks_which_when_shared():
+    # "Ramesh" is both "Ramesh" and "Ramesh doodhwala": never pick one silently
+    r = say("Ramesh ko 50 ka udhaar")
+    assert r["awaiting"] == "which_customer" and "doodhwala" in r["reply"]
+    assert say("pehla")["draft"]["name"] == "Ramesh"
+
+
+@pytest.mark.shared_names
+def test_full_name_does_not_ask():
+    r = say("Ramesh doodhwala ko 50 ka udhaar")
+    assert r["awaiting"] == "confirm" and r["draft"]["name"] == "Ramesh doodhwala"
+
+
+def test_two_customers_with_the_same_name_are_told_apart():
+    twin = ledger.add_customer("Sunita")
+    ledger.add_entry(twin["id"], "udhaar", 90)
+    r = say("Sunita ko 50 ka udhaar")
+    assert r["awaiting"] == "which_customer" and "800" in r["reply"] and "90" in r["reply"]
+    r = say("dusra")
+    assert r["draft"]["customer_id"] == twin["id"]
 
 
 def test_new_customer_keeps_amount_and_spells_big_amounts():
@@ -140,6 +182,7 @@ def test_english_owner_gets_english():
     assert r["lang"] == "en-IN"
 
 
+@pytest.mark.shared_names
 @pytest.mark.parametrize("answer,name", [("दूधवाला", "Ramesh doodhwala"), ("doodhwala", "Ramesh doodhwala"),
                                          ("pehla", "Ramesh"), ("dusra", "Ramesh doodhwala")])
 def test_which_customer_answers(answer, name):
@@ -918,7 +961,7 @@ def test_ledger_carries_todays_totals_for_the_day_summary_card():
     c = TestClient(main.app)
     before = c.get("/api/khata/ledger").json()["today"]
     assert set(before) >= {"jama", "jama_count", "udhaar", "udhaar_count"}
-    say("Ramesh ko 120 udhaar", sid="today1"); say("haan", sid="today1")
+    say("Sunita ko 120 udhaar", sid="today1"); say("haan", sid="today1")
     after = c.get("/api/khata/ledger").json()["today"]
     assert after["udhaar"] == before["udhaar"] + 120 and after["udhaar_count"] == before["udhaar_count"] + 1
 

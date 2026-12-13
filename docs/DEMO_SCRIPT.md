@@ -15,7 +15,7 @@
 | Time | Show | Say / do |
 |---|---|---|
 | 0:00–0:12 | You at a counter, phone in hand | (to camera) "Every kirana runs on udhaar. And every evening, with both hands busy, udhaar gets lost. This is Khata Dost." |
-| 0:12–0:40 | Phone screen. Tap the mic once | Say: **"रमेश को ढाई सौ का उधार, आटा पाँच किलो, सोमवार तक देगा"**. Let the app read it back. Without tapping, say **"हाँ"**. Point at the balance (₹750) and the customer receipt. |
+| 0:12–0:40 | Phone screen. Tap the mic once | Say: **"रमेश को ढाई सौ का उधार, आटा पाँच किलो, सोमवार तक देगा"**. The demo has two Rameshes, so the app asks **"कौन से? Ramesh, Ramesh doodhwala"**: say **"पहले वाले"**. Let it read the entry back. Without tapping, say **"हाँ"**. Point at the balance (₹750) and the customer receipt. |
 | 0:40–0:55 | Same screen | Tap and say **"सुनीता ने तीन सौ जमा किया"**. When it reads back, say **"नहीं, चार सौ"**. It changes only the amount. Say **"हाँ"**. |
 | 0:55–1:10 | Same screen | Tap and say **"Rmesh ko pachaas ka udhaar"**. It asks **"कौन से?"**. Say **"दूधवाला"**, then **"हाँ"**. |
 | 1:10–1:25 | Same screen | Tap and say **"किस किस का पैसा बाकी है?"**. It speaks the list and the total. |
