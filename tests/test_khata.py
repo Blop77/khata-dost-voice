@@ -519,3 +519,42 @@ def test_trace_agrees_across_scripts(monkeypatch):
     monkeypatch.setattr(khata, "understand", fake)
     t = say("ರಮೇಶ್‌ಗೆ ಇನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ ಸಾಲ", sid="tr3")["trace"]
     assert t["differ"] == [] and t["rules"]["customer_name"] == "ರಮೇಶ್" and t["ai"]["customer_name"] == "Ramesh"
+
+
+# --- customer's own balance page (QR at the counter) -----------------------------------------
+
+def test_share_link_is_private_and_stable():
+    ramesh = ledger.find_customers("Ramesh")[0]
+    sunita = ledger.find_customers("Sunita")[0]
+    t1, t2 = ledger.share_token(ramesh["id"]), ledger.share_token(ramesh["id"])
+    assert t1 == t2 and len(t1) >= 16 and t1 != ledger.share_token(sunita["id"])
+    assert ledger.share_token(999999) is None
+
+
+def test_customer_view_shows_only_their_own_entries_and_no_private_fields():
+    ramesh = ledger.find_customers("Ramesh")[0]
+    view = ledger.customer_view(ledger.share_token(ramesh["id"]))
+    assert view["name"] == "Ramesh" and view["balance"] == 500 and len(view["entries"]) == 1
+    assert "phone" not in view and all("heard" not in e for e in view["entries"])
+    assert ledger.customer_view("not-a-real-token") is None
+
+
+def test_customer_page_and_qr_endpoints():
+    from fastapi.testclient import TestClient
+    from app import main
+    client = TestClient(main.app)
+    cid = ledger.find_customers("Sunita")[0]["id"]
+    token = client.get(f"/api/khata/customer/{cid}/share").json()["token"]
+    page = client.get(f"/api/khata/c/{token}").json()
+    assert page["name"] == "Sunita" and page["balance"] == 800 and page["shop"]
+    assert client.get("/api/khata/c/nope").status_code == 404
+    qr = client.get(f"/api/khata/customer/{cid}/qr.png", headers={"x-forwarded-proto": "https"})
+    assert qr.status_code == 200 and qr.content[:8] == b"\x89PNG\r\n\x1a\n" and qr.headers["content-type"] == "image/png"
+    assert client.get("/c.html").status_code == 200
+
+
+def test_reset_clears_old_share_links():
+    cid = ledger.find_customers("Ramesh")[0]["id"]
+    old = ledger.share_token(cid)
+    ledger.reset_demo()
+    assert ledger.customer_view(old) is None

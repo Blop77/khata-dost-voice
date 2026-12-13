@@ -2,6 +2,7 @@
 import difflib
 import os
 import re
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
@@ -30,6 +31,11 @@ CREATE TABLE IF NOT EXISTS entries (
   heard TEXT,
   created_at TEXT NOT NULL,
   deleted_at TEXT
+);
+CREATE TABLE IF NOT EXISTS shares (
+  customer_id INTEGER PRIMARY KEY REFERENCES customers(id),
+  token TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
 );
 """
 
@@ -207,6 +213,34 @@ def customer_detail(customer_id: int) -> dict | None:
     return {**dict(c), "balance": balance(customer_id), "entries": entries}
 
 
+def share_token(customer_id: int) -> str | None:
+    """The customer's private link token (made on first use). Unguessable, so customers can't see each other."""
+    with db() as conn:
+        if not conn.execute("SELECT 1 FROM customers WHERE id=?", (customer_id,)).fetchone():
+            return None
+        row = conn.execute("SELECT token FROM shares WHERE customer_id=?", (customer_id,)).fetchone()
+        if row:
+            return row["token"]
+        token = secrets.token_urlsafe(12)
+        conn.execute("INSERT INTO shares (customer_id, token, created_at) VALUES (?,?,?)", (customer_id, token, _now()))
+        return token
+
+
+def customer_view(token: str) -> dict | None:
+    """What a customer sees on their own page: their name, balance and entries. Never phone, consent or what was heard."""
+    with db() as conn:
+        row = conn.execute("SELECT customer_id FROM shares WHERE token=?", (token,)).fetchone()
+    if not row:
+        return None
+    c = customer_detail(row["customer_id"])
+    if not c:
+        return None
+    entries = [{k: e[k] for k in ("type", "amount", "items", "due_date", "created_at")} for e in c["entries"][:30]]
+    due = min((e["due_date"] for e in c["entries"] if e["type"] == "udhaar" and e["due_date"]), default=None)
+    return {"name": c["name"], "language": c["language"], "balance": c["balance"], "due_date": due if c["balance"] > 0 else None,
+            "entries": entries}
+
+
 def recent_entries(limit: int = 20) -> list[dict]:
     with db() as conn:
         return [dict(r) for r in conn.execute(
@@ -252,7 +286,7 @@ def due_customers(on: date | None = None) -> list[dict]:
 def reset_demo() -> None:
     """Wipes the ledger and loads a few realistic customers so a demo starts from a known state."""
     with db() as conn:
-        conn.executescript("DELETE FROM entries; DELETE FROM customers;")
+        conn.executescript("DELETE FROM shares; DELETE FROM entries; DELETE FROM customers;")
     today = date.today()
     seed = [
         ("Ramesh", "hi-IN", "919800000001", [("udhaar", 500, "chawal 5 kilo", (today - timedelta(days=1)).isoformat())]),

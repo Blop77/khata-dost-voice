@@ -181,3 +181,10 @@ h3 { font-size: 15px; margin: 0 0 6px; }
 .how dt { color: var(--faint); }
 .how dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .how dd.ok { color: #4ade80; } .how dd.warn { color: #fbbf24; } .how dd.faint { color: var(--faint); }
+
+/* Customer's own balance page: QR for the counter */
+.qr-box { display: flex; gap: 14px; align-items: center; margin: 14px 0; padding: 12px; border: 1px solid var(--line-2); border-radius: 14px; background: rgba(255,255,255,.025); }
+.qr-box img { border-radius: 10px; background: #fff; flex: none; }
+.qr-title { margin: 0 0 4px; font-weight: 600; }
+.qr-box a { color: #a5b4fc; font-size: 13.5px; }
+@media (max-width: 520px) { .qr-box { flex-direction: column; text-align: center; } }

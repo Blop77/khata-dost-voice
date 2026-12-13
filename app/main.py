@@ -163,6 +163,43 @@ def khata_ledger():
     }
 
 
+@app.get("/api/khata/customer/{customer_id}/share")
+def khata_customer_share(request: Request, customer_id: int):
+    """The shop side: the customer's private page link, for the QR code at the counter."""
+    _limit(request, "share", 60)
+    token = ledger.share_token(customer_id)
+    if not token:
+        raise HTTPException(404, "no such customer")
+    return {"token": token, "path": f"/c.html?t={token}"}
+
+
+@app.get("/api/khata/customer/{customer_id}/qr.png")
+def khata_customer_qr(request: Request, customer_id: int):
+    import io
+    import segno
+    _limit(request, "share", 60)
+    token = ledger.share_token(customer_id)
+    if not token:
+        raise HTTPException(404, "no such customer")
+    # Behind Render/Cloudflare the public scheme and host arrive as forwarded headers.
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip()
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    buf = io.BytesIO()
+    segno.make(f"{proto}://{host}/c.html?t={token}", error="m").save(
+        buf, kind="png", scale=6, border=2, dark="#0a0d18", light="#ffffff")
+    return Response(buf.getvalue(), media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/khata/c/{token}")
+def khata_customer_page(request: Request, token: str):
+    """The customer side: read-only balance for whoever holds the private link."""
+    _limit(request, "customer_page", 60)
+    view = ledger.customer_view(token)
+    if not view:
+        raise HTTPException(404, "link not valid")
+    return {**view, "shop": khata.SHOP}
+
+
 @app.get("/api/khata/customer/{customer_id}")
 def khata_customer(customer_id: int):
     c = ledger.customer_detail(customer_id)

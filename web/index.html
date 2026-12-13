@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&family=Fraunces:ital,wght@1,500&display=swap">
-  <link rel="stylesheet" href="khata.css?v=15">
+  <link rel="stylesheet" href="khata.css?v=17">
 </head>
 <body>
 <header class="top">
@@ -138,6 +138,14 @@
         <p id="detailConsentAt" class="muted small"></p>
         <button data-i18n="save">सेव करें</button>
       </form>
+      <div class="qr-box">
+        <img id="detailQr" alt="QR code for the customer's own balance page" width="132" height="132">
+        <div>
+          <p class="qr-title" data-i18n="qrTitle">ग्राहक का अपना हिसाब</p>
+          <p class="muted small" data-i18n="qrHint">काउंटर पर ये QR दिखाएँ। ग्राहक स्कैन करके अपना बाकी और हर एंट्री देख सकता है।</p>
+          <a id="detailQrLink" target="_blank" rel="noopener" data-i18n="qrOpen">पेज खोलें ↗</a>
+        </div>
+      </div>
       <ul id="detailEntries" class="list"></ul>
     </article>
 
@@ -156,8 +164,8 @@
 
 <!-- Motion only. If these fail to load (offline), the app works the same without animation. -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-<script src="i18n.js?v=15" defer></script>
-<script src="motion.js?v=15" defer></script>
-<script src="khata.js?v=15" defer></script>
+<script src="i18n.js?v=17" defer></script>
+<script src="motion.js?v=17" defer></script>
+<script src="khata.js?v=17" defer></script>
 </body>
 </html>

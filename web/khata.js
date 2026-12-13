@@ -336,6 +336,9 @@ async function showDetail(id) {
   $("detailLang").value = c.language || "hi-IN";
   $("detailConsent").checked = !!c.reminder_consent;
   $("detailConsentAt").textContent = c.consent_at ? `${t("saidYesAt")}: ${new Date(c.consent_at).toLocaleString(t("locale"))}` : "";
+  // The customer's own read-only page, as a QR code for the counter.
+  $("detailQr").src = `/api/khata/customer/${id}/qr.png?t=${Date.now()}`;
+  fetch(`/api/khata/customer/${id}/share`).then((r) => r.json()).then((s) => { $("detailQrLink").href = s.path; }).catch(() => {});
   const ul = $("detailEntries");
   ul.innerHTML = "";
   for (const e of c.entries) {
