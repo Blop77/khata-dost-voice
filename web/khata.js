@@ -79,7 +79,8 @@ async function startRecording({ auto = false } = {}) {
     setLevel((rms - noise) / Math.max(0.08, noise * 6)); // the rings swell with the owner's voice
     if (loud) { heardSpeech = true; quietSince = now; }
     const quiet = now - quietSince;
-    if ((heardSpeech && quiet > 1200) || now - started > 15000) return stopRecording();
+    // After a question the mic stays open at least 3 s and waits up to 5 s for the answer to start.
+    if ((heardSpeech && quiet > (auto ? 1500 : 1200) && (!auto || now - started > 3000)) || now - started > 15000) return stopRecording();
     if (auto && !heardSpeech && now - started > 5000) { rec.cancelled = true; return stopRecording(); }
     requestAnimationFrame(tick);
   };
@@ -196,7 +197,7 @@ async function sendTurn(form) {
     speak(data.reply, data.lang, () => {
       scheduleNudge(data);
       // Hands-free: after a read-back, listen for "haan" without another tap.
-      if ($("handsfree").checked && ["confirm", "confirm_new_customer", "undo_confirm", "which_customer", "amount_check"].includes(data.awaiting)) {
+      if ($("handsfree").checked && data.awaiting) {  // every question opens the mic for the answer
         startRecording({ auto: true });
       }
     });

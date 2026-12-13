@@ -199,8 +199,12 @@ function speak(text, lang, onend) {
 }
 
 // ---------- listening (one turn) ----------
-const AUTO_WAIT = 8000;    // ms the mic stays open for an answer after a question (was 5000: +3 s)
+const AUTO_WAIT = 5000;    // after any question the mic waits up to 5 s for an answer to start
+const AUTO_MIN = 3000;     // and never closes sooner than 3 s
 const AUTO_PAUSE = 1500;   // ms of quiet that ends an answer once they've started
+// What to show while the mic waits: "say yes / no" only for yes/no questions, else "listening".
+const yesNoQ = () => ["confirm", "confirm_new_customer", "undo_confirm"].includes(state.awaiting);
+const autoLabel = () => t(yesNoQ() ? "sayYesNo" : "listening");
 async function startRecording({ auto = false } = {}) {
   if (state.busy || rec) return;
   disarmWake();
@@ -232,14 +236,15 @@ async function startRecording({ auto = false } = {}) {
     setLevel((rms - noise) / Math.max(0.08, noise * 6));
     setBars(bandsFrom(analyser, fbuf).bars);
     if (loud) { heardSpeech = true; quietSince = now; }
-    // After a question ("लिख दूँ?"), give them time: wait up to AUTO_WAIT for an answer, and allow a longer
+    // After a question ("किसके लिए?", "लिख दूँ?"), give them time: wait up to AUTO_WAIT for an answer, and allow a longer
     // pause mid-answer ("नहीं… तीन सौ था") before sending.
     const pause = auto ? AUTO_PAUSE : 1200;
-    if ((heardSpeech && now - quietSince > pause) || now - started > (auto ? AUTO_WAIT + 7000 : 15000)) return stopRecording();
+    const minOk = !auto || now - started > AUTO_MIN;
+    if ((heardSpeech && now - quietSince > pause && minOk) || now - started > 15000) return stopRecording();
     if (auto && !heardSpeech) {
       const left = Math.ceil((AUTO_WAIT - (now - started)) / 1000);
       if (left <= 0) { rec.cancelled = true; return stopRecording(); }
-      if (left !== shownLeft) { shownLeft = left; setStatus(`${t("sayYesNo")} · ${left}`); }
+      if (left !== shownLeft) { shownLeft = left; setStatus(`${autoLabel()} · ${left}`); }
     } else if (auto && shownLeft) { shownLeft = 0; setStatus(t("listening")); }
     requestAnimationFrame(tick);
   };
@@ -251,7 +256,7 @@ async function startRecording({ auto = false } = {}) {
     if (ac !== AC) ac.close();
     rec = null;
     quietBars();
-    if (cancelled) { setMode("idle"); setStatus(auto ? t("heardNothingAuto") : ""); settle(); return; }
+    if (cancelled) { setMode("idle"); setStatus(auto ? t(yesNoQ() ? "heardNothingAuto" : "heardNothing") : ""); settle(); return; }
     const type = mr.mimeType || "audio/webm";
     const form = new FormData();
     form.append("audio", new Blob(chunks, { type }), type.includes("ogg") ? "speech.ogg" : type.includes("mp4") ? "speech.mp4" : "speech.webm");
@@ -259,7 +264,7 @@ async function startRecording({ auto = false } = {}) {
   };
   mr.start(250);
   setMode("listening");
-  setStatus(auto ? t("sayYesNo") : t("listening"));
+  setStatus(auto ? autoLabel() : t("listening"));
   requestAnimationFrame(tick);
 }
 function stopRecording() {
@@ -280,12 +285,12 @@ function startBrowserRecognition({ auto }) {
     // Chrome stops at the first silence; after a question keep listening until AUTO_WAIT runs out.
     if (!got && auto && rec && rec.sr === sr && performance.now() - started < AUTO_WAIT) { try { sr.start(); return; } catch (e) { /* fall through */ } }
     rec = null;
-    if (!got) { setMode("idle"); setStatus(t(auto ? "heardNothingAuto" : "heardNothing")); settle(); }
+    if (!got) { setMode("idle"); setStatus(t(auto && yesNoQ() ? "heardNothingAuto" : "heardNothing")); settle(); }
   };
   sr.start();
   setMode("listening");
   setLevel(0.45);
-  setStatus(auto ? t("sayYesNo") : t("listening"));
+  setStatus(auto ? autoLabel() : t("listening"));
 }
 
 // ---------- wake word: "Khata" ----------
@@ -561,7 +566,8 @@ async function sendTurn(form) {
   speak(data.reply, data.lang, () => {
     if (data.saved) setStatus(t("savedS"));
     scheduleNudge(data);
-    if ($("handsfree").checked && ["confirm", "confirm_new_customer", "undo_confirm", "which_customer", "amount_check"].includes(data.awaiting)) {
+    // Every question ("किसके लिए?", "कितने का?", "लिख दूँ?") opens the mic for the answer.
+    if ($("handsfree").checked && data.awaiting) {
       setTimeout(() => startRecording({ auto: true }), 150);
     }
   });
