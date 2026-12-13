@@ -318,18 +318,33 @@ const wake = { sr: null, mic: null, mode: SR ? "sr" : "mic", allowed: false, hit
 const wakeOn = () => !!(wake.sr || wake.mic);
 const canWake = () => !!SR || !!config.speech;
 // Speech recognisers spell "khata" many ways; accept the common ones in any script.
-const WAKE_WORDS = new Set(["खाता", "खाते", "खता", "खाटा", "काता", "कथा", "खत्ता", "खट्टा", "खटा", "कटा", "काटा",
+const WAKE_WORDS = new Set(["खाता", "खाते", "खता", "खाटा", "काता", "कथा", "खत्ता", "खट्टा", "खटा", "कटा", "काटा", "खात", "काते", "कादा", "खाथा",
   "ಖಾತೆ", "ಖಾತಾ", "ಖಾತ", "ಕಾತೆ", "ಖಾತೇ", "cutter", "kata", "kaata", "khatta", "katha", "khata", "khaata"]);
 const WAKE_LATIN = /^k+h?a+t+h?a+[ah]?$/;            // khata, khaata, katha, khatha, kaataa…
 const LIKHO = new Set(["likho", "likh", "likhna", "लिखो", "लिख", "लिखना", "ಬರೆ", "ಬರೆಯಿರಿ", "ಬರಿ"]);
-const isWake = (w) => WAKE_WORDS.has(w) || WAKE_LATIN.test(w);
+// Speech-to-text may write "khata" in any Indian script (ਖਾਤਾ, খাতা, ખાતા, ಖಾತೆ, காதா…). These scripts share one
+// Unicode layout, so shift each letter into Devanagari (ਖਾਤਾ → खाता) and check that.
+const INDIC_BLOCKS = [0x0980, 0x0A00, 0x0A80, 0x0B00, 0x0B80, 0x0C00, 0x0C80, 0x0D00];   // Bengali … Malayalam
+function toDevanagari(w) {
+  let out = "";
+  for (const ch of w) {
+    const c = ch.codePointAt(0), base = INDIC_BLOCKS.find((b) => c >= b && c < b + 0x80);
+    if (base === undefined) { out += ch; continue; }
+    const off = c - base;
+    if (off === 0x71 || off === 0x70) continue;   // Gurmukhi addak / tippi
+    out += String.fromCodePoint(0x0900 + off);
+  }
+  return out;
+}
+const URDU_WAKE = new Set(["کھاتا", "کھاتہ", "کھاتے", "کھتا", "خاتا", "کاتا"]);
+const isWake = (w) => WAKE_WORDS.has(w) || WAKE_LATIN.test(w) || URDU_WAKE.has(w) || WAKE_WORDS.has(toDevanagari(w));
 // The wake word as the first or second word ("khata …", "ok khata likho, …").
 function matchWake(text) {
   const words = text.toLowerCase().replace(/[.,!?।॥"'’“”:;\-]/g, " ").trim().split(/\s+/).filter(Boolean);
   const at = words.slice(0, 2).findIndex(isWake);
   if (at < 0) return null;
   let n = at + 1;
-  if (words[n] && LIKHO.has(words[n])) n += 1;
+  if (words[n] && (LIKHO.has(words[n]) || LIKHO.has(toDevanagari(words[n])))) n += 1;
   return { rest: words.slice(n).join(" ") };
 }
 function matchResult(r) {             // check every alternative the recogniser offers
