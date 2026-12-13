@@ -1,16 +1,38 @@
+<div align="center">
+
 # Khata Dost · बोलो, खाता लिखो
 
-**A voice ledger for kirana udhaar.** The shop owner says the entry out loud while serving a customer. Khata Dost reads it back, saves it only after the owner says **"haan"**, keeps every balance, and prepares a receipt in the customer's own language that the owner sends with one tap.
+**A voice ledger for kirana udhaar.** Say the entry while you serve. It reads it back and saves only when you say **"haan"**.
 
-Built for **India Runs on Voice** (Scaler × Wispr Flow), Round 2 · theme: *Livelihoods and small business*.
+[![Live app](https://img.shields.io/badge/Live_app-khata--dost--voice.vercel.app-111?style=for-the-badge&logo=vercel)](https://khata-dost-voice.vercel.app)
+[![Demo video](https://img.shields.io/badge/Demo-2:47-ff0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/ZpQHA0AzN1M)
+[![Pitch deck](https://img.shields.io/badge/Pitch_deck-PPTX-f2c14e?style=for-the-badge&logo=microsoftpowerpoint&logoColor=black)](docs/Khata_Dost_pitch.pptx)
 
-![check](https://github.com/Blop77/khata-dost-voice/actions/workflows/check.yml/badge.svg)
+[![check](https://github.com/Blop77/khata-dost-voice/actions/workflows/check.yml/badge.svg)](https://github.com/Blop77/khata-dost-voice/actions/workflows/check.yml)
+![tests](https://img.shields.io/badge/tests-205_passing-4cc38a)
+![languages](https://img.shields.io/badge/speaks-Hindi_·_Hinglish_·_Marathi_·_Kannada_·_English-555)
+![keys](https://img.shields.io/badge/API_keys_needed-none-4cc38a)
 
-**Demo video (2:47):** https://youtu.be/ZpQHA0AzN1M
+<img src="docs/img/say-khata.jpg" alt="Say Khata: a glowing triangle on a black stage, with today's udhaar and jama entries on the right" width="820">
 
-**Live app (Say Khata):** https://khata-dost-voice.vercel.app (use Chrome and allow the mic; say **"Khata"** to start). It's the dark, voice-first front end in [`say-khata/`](say-khata/), running on the same API. The hosted demo runs on a free server: after it has been idle it restarts and reloads the demo khata, so entries you made earlier may be gone.
+*Built for **India Runs on Voice** (Scaler × Wispr Flow) · theme: small business · built solo, dictated with Wispr Flow*
 
-**Backup link:** https://blop77.github.io/khata-dost-voice/ (use Chrome and allow the mic). This fixed link checks that the demo server is up and forwards you to it. If the server is down, it shows the video and the one-command way to run the app yourself.
+</div>
+
+---
+
+## For judges, in 60 seconds
+
+| | |
+|---|---|
+| **The problem** | Kirana owners give credit (udhaar) many times a day with both hands busy and a customer waiting. Paper entries get skipped; dues get lost. UPI never sees money that *wasn't* paid. |
+| **The product** | A fully spoken loop: say the entry → hear it read back → say "haan" → saved, balance spoken, receipt in the customer's language. |
+| **Try it now** | Open the [live app](https://khata-dost-voice.vercel.app) in Chrome, allow the mic, say **"Khata"**, then *"रमेश को ढाई सौ का उधार"*. |
+| **Run it yourself** | `docker compose up --build` → http://localhost:8000. No keys needed. |
+| **Why trust it** | The AI never speaks a number; a rule parser cross-checks every amount; nothing saves without a fresh spoken yes. [Details ↓](#why-you-can-trust-the-numbers) |
+| **What's not real yet** | WhatsApp Business API sending, login, multiple shops. [Full list ↓](#what-is-real-and-what-is-not) |
+
+**Backup link:** https://blop77.github.io/khata-dost-voice/ checks that the demo server is up and forwards you to it; if it is down, it shows the video and how to run the app yourself. The hosted demo runs on a free server, so after it has been idle it restarts and reloads the demo khata.
 
 ## Run it (one command, no keys needed)
 
@@ -92,7 +114,7 @@ A ledger is money, so the design is built around not getting amounts wrong:
 |---|---|
 | Voice entry, read-back, spoken yes, corrections, undo, balances, dues, reminders (Hindi, Hinglish, Marathi, Kannada, English) | Sending through the WhatsApp Business API. The prototype opens a WhatsApp share link and offers the voice note as an MP3 |
 | Customer receipts in the customer's language, consent log, 8 am–7 pm rule | Reply templates for languages beyond Hindi, Marathi, Kannada and English |
-| Keyless mode, one-command Docker start, 117 automated tests, CI | Login, multiple shops or staff, offline queue, backups |
+| Keyless mode, one-command Docker start, 205 automated tests, CI | Login, multiple shops or staff, offline queue, backups |
 
 Demo customers are synthetic. The ledger is a single-shop SQLite file (`/data/khata.db` in Docker).
 
@@ -115,7 +137,7 @@ mic ─▶ Sarvam saaras STT (or browser speech) ─▶ rule parser ─┐
 | `say-khata/` | **Say Khata**, the main UI (home page `/`, and the Vercel link): one glowing mark, the "Khata" wake word |
 | `web/` | The earlier Khata Dost UI, now at `/classic`, the customer page `/c.html`, and the original voice starter at `/starter.html` |
 | `tests/` | Keyless tests for parsing and the conversation (`pytest`) |
-| `docs/` | Pitch deck (`Khata_Dost_pitch.pdf`) and the script that builds it |
+| `docs/` | Pitch deck (`Khata_Dost_pitch.pptx`, built by `make_pptx.js`), the older PDF deck and the demo script |
 
 ## What was built when
 
