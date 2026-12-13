@@ -16,9 +16,9 @@ from app import brain, clock, ledger, parser
 SHOP = os.getenv("SHOP_NAME", "Sharma Store")
 TEMPLATE_LANGS = {"hi-IN", "mr-IN", "en-IN", "kn-IN"}
 BIG_AMOUNT = 5000  # amounts above this are also read digit by digit
-QUICK_DEFAULT = False  # quick save is opt-in: by default nothing is saved without a yes
+QUICK_DEFAULT = True  # small amounts save at once (said back aloud); "galat" / "wrong" takes them back
 QUICK_MAX = 2000   # quick save (no "haan" needed) only below this; bigger amounts always ask
-UNDO_WINDOW = 120  # seconds in which "galat" undoes a quick save
+UNDO_WINDOW = 300  # seconds in which "galat" undoes a quick save
 
 # One conversation per browser tab. In-memory is fine for a single-shop prototype.
 SESSIONS: dict[str, dict] = {}
@@ -690,6 +690,9 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
         return {**_next_question(sess), **meta}
 
     intent = u["intent"]
+    if intent in ("cancel", "unclear") and not sess.get("draft") and parser.is_no(text) \
+            and not parser.parse_amount(text) and parser.parse_name(text) is None:
+        intent = "undo"  # a late "galat" / "wrong": offer to remove the last entry (it still asks before removing)
     if intent == "multiple":
         return {**_reply(sess, say("one_at_a_time", lang, name=u.get("customer_name") or "")), **meta}
     if intent == "confirm" and sess.get("draft") and awaiting == "confirm":

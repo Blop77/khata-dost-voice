@@ -908,7 +908,7 @@ const remember = (id, key, def) => {
   try { $(id).checked = (localStorage.getItem(key) ?? def) !== "0"; } catch (e) { $(id).checked = def !== "0"; }
   $(id).addEventListener("change", () => { try { localStorage.setItem(key, $(id).checked ? "1" : "0"); } catch (e) { /* ignore */ } });
 };
-remember("quick", "khata-quick-v2", "0");   // off by default: nothing saves without a yes
+remember("quick", "khata-quick-v3", "1");   // on: small amounts save at once, big ones wait for a yes
 remember("handsfree", "khata-handsfree", "1");
 remember("chime", "khata-chime", "1");
 remember("wake", "khata-wake", "1");

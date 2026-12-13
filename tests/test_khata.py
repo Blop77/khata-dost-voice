@@ -693,14 +693,26 @@ def _ai_agrees(monkeypatch, **override):
     monkeypatch.setattr(khata, "QUICK_DEFAULT", True)
 
 
-def test_quick_save_is_off_unless_the_owner_turns_it_on(monkeypatch):
+def test_small_amounts_quick_save_by_default_big_ones_ask(monkeypatch):
     async def fake(sess, text):
         rules = parser.understand(text, has_draft=bool(sess.get("draft")))
         return rules, {"intent": rules["intent"], "customer_name": rules.get("customer_name"), "entry_type": rules.get("entry_type"),
                        "amount_rupees": rules.get("amount_rupees"), "items": None, "due_date": None, "period": None, "language": "hi-IN"}
     monkeypatch.setattr(khata, "understand", fake)
     out = say("Ramesh ko dhai sau ka udhaar", sid="q-default")
-    assert not out.get("saved") and out["awaiting"] == "confirm"
+    assert out.get("saved") and out.get("quick")                       # small: saved at once, said back aloud
+    out = say("galat", sid="q-default")
+    assert out.get("undone")                                           # "galat" takes it back
+    out = say("Ramesh ko teen hazaar ka udhaar", sid="q-default")
+    assert not out.get("saved") and out["awaiting"] == "confirm"       # big: waits for a yes
+
+
+def test_late_wrong_offers_to_undo_the_last_entry(monkeypatch):
+    say("Ramesh ko dhai sau ka udhaar", sid="late")
+    say("haan", sid="late")
+    say("kis kis ka baaki hai", sid="late")
+    out = say("wrong", sid="late")
+    assert out["awaiting"] == "undo_confirm"
 
 
 def test_routine_entry_saves_in_one_sentence(monkeypatch):
