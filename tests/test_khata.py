@@ -602,3 +602,19 @@ def test_typed_text_in_other_scripts_is_detected():
     assert parser.script_language("রমেশকে দুশো টাকা ধার") == "bn-IN"
     assert parser.script_language("ரமேஷுக்கு இருநூறு ரூபாய்") == "ta-IN"
     assert parser.script_language("రమేష్‌కి రెండు వందలు") == "te-IN"
+
+
+def test_times_are_indian_time_with_offset():
+    from app import clock
+    ramesh = ledger.find_customers("Ramesh")[0]
+    entry = ledger.add_entry(ramesh["id"], "udhaar", 10, None, None, "test")
+    assert entry["created_at"].endswith("+05:30")
+    assert clock.now().utcoffset().total_seconds() == 5.5 * 3600
+    assert clock.today() == clock.now().date()
+
+
+def test_tamil_joining_vowel_still_finds_the_customer():
+    # what the live AI returned for "ரமேஷுக்கு": the -kku ending cut, the joining "u" kept
+    assert [c["name"] for c in ledger.find_customers("ரமேஷு")] == ["Ramesh"]
+    ramu = ledger.add_customer("Ramu")
+    assert [c["name"] for c in ledger.find_customers("ராமு")] == ["Ramu"]  # a real name ending in "u" still wins

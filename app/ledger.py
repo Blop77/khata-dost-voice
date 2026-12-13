@@ -8,6 +8,8 @@ from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from app import clock
+
 DB_PATH = Path(os.getenv("LEDGER_DB", Path(__file__).resolve().parent.parent / "data" / "khata.db"))
 
 SCHEMA = """
@@ -133,7 +135,7 @@ def db():
 
 
 def _now() -> str:
-    return datetime.now().isoformat(timespec="seconds")
+    return clock.now().isoformat(timespec="seconds")  # India time, with its +05:30 offset
 
 
 def find_customers(name: str, threshold: float = 0.78) -> list[dict]:
@@ -145,6 +147,12 @@ def find_customers(name: str, threshold: float = 0.78) -> list[dict]:
     exact = [r for s, r in scored if r["name_key"] == key]
     if exact:
         return exact
+    # Tamil/Telugu/Malayalam add a joining "u" before a case ending ("ரமேஷு-க்கு"): try the name without it
+    if name.strip().endswith(("ு", "ు", "ു")):
+        bare = name_key(name.strip()[:-1])
+        exact = [r for s, r in scored if r["name_key"] == bare]
+        if exact:
+            return exact
     return [r for s, r in scored if s >= threshold]
 
 
@@ -263,7 +271,7 @@ def recent_entries(limit: int = 20) -> list[dict]:
 
 def period_start(period: str, today: date | None = None) -> date | None:
     """today | week (since Monday) | month (since the 1st) | all (None)."""
-    today = today or date.today()
+    today = today or clock.today()
     if period == "today":
         return today
     if period == "week":
@@ -292,7 +300,7 @@ def totals(period: str = "month", today: date | None = None) -> dict:
 
 def due_customers(on: date | None = None) -> list[dict]:
     """Customers who still owe money and whose promised date is today or past."""
-    day = (on or date.today()).isoformat()
+    day = (on or clock.today()).isoformat()
     return [c for c in customers_with_balance() if c["balance"] > 0 and c["due_date"] and c["due_date"] <= day]
 
 
@@ -300,7 +308,7 @@ def reset_demo() -> None:
     """Wipes the ledger and loads a few realistic customers so a demo starts from a known state."""
     with db() as conn:
         conn.executescript("DELETE FROM shares; DELETE FROM entries; DELETE FROM customers;")
-    today = date.today()
+    today = clock.today()
     seed = [
         ("Ramesh", "hi-IN", "919800000001", [("udhaar", 500, "chawal 5 kilo", (today - timedelta(days=1)).isoformat())]),
         ("Sunita", "hi-IN", "919800000002", [("udhaar", 1200, "masala, tel", today.isoformat()),

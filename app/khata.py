@@ -10,7 +10,7 @@ import os
 import re
 from datetime import date
 
-from app import brain, ledger, parser
+from app import brain, clock, ledger, parser
 
 SHOP = os.getenv("SHOP_NAME", "Sharma Store")
 TEMPLATE_LANGS = {"hi-IN", "mr-IN", "en-IN", "kn-IN"}
@@ -203,7 +203,7 @@ SCHEMA = {
 
 
 def _system(sess: dict) -> str:
-    today = date.today()
+    today = clock.today()
     names = [c["name"] for c in ledger.customers_with_balance()][:60]
     return f"""You read what a kirana (Indian grocery) shop owner says to their voice ledger and return one JSON object.
 Today is {today.strftime('%A')} {today.isoformat()}. Known customers: {json.dumps(names, ensure_ascii=False)}.
@@ -569,9 +569,8 @@ async def handle(sid: str, text: str, language_code: str | None = None) -> dict:
 
 
 def reminder_window_open(now=None) -> bool:
-    """Reminders go out 8 am - 7 pm only (the RBI fair-practice hours, adopted voluntarily)."""
-    from datetime import datetime
-    return 8 <= (now or datetime.now()).hour < 19
+    """Reminders go out 8 am - 7 pm only (the RBI fair-practice hours, adopted voluntarily), shop time."""
+    return 8 <= (now or clock.now()).hour < 19
 
 
 def reminders() -> list[dict]:

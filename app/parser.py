@@ -7,6 +7,8 @@ import difflib
 import re
 from datetime import date, timedelta
 
+from app import clock
+
 # --- numbers -----------------------------------------------------------------------------
 
 UNITS = {
@@ -404,7 +406,7 @@ WEEKDAYS = {
 
 
 def parse_due(text: str, today: date | None = None) -> str | None:
-    today = today or date.today()
+    today = today or clock.today()
     low = text.lower()
     # the FIRST weekday mentioned wins: "Sunday tak, Monday nahi" -> Sunday
     hits = [(low.find(w), wd) for wd, words in WEEKDAYS.items() for w in words if w in low]
