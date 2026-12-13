@@ -499,12 +499,39 @@ def parse_items(text: str) -> tuple[str | None, list[str]]:
 
 # --- whole utterance ---------------------------------------------------------------------
 
+LIST_SPLIT = re.compile(r"\s*(?:,|।|;|\baur\b|और|\band\b|\bani\b|आणि|ಮತ್ತು)\s*", re.IGNORECASE)
+
+
+def parse_line_items(text: str) -> list[dict]:
+    """A shopping list said in one breath, each item with its own price:
+    "aata 5 kilo saath rupaye, cheeni 2 kilo assi rupaye, aur ek Maggi baarah rupaye"
+    -> [{item: aata, qty: "5 kilo", price: 60}, {item: cheeni, ...}, {item: maggi, ...}].
+    Only returned for two or more priced items, so a plain single entry is read exactly as before."""
+    lines = []
+    for part in LIST_SPLIT.split(text):
+        toks = tokens(part)
+        item = next((hit[0] for t in toks if not re.fullmatch(r"[\d.]+", t) and (hit := match_item(t))), None)
+        if not item:
+            continue
+        found = find_amounts(part)
+        prices = [a["value"] for a in found if a["money"]]
+        if len(prices) != 1:
+            continue
+        qty = next((f"{a['value']} {toks[a['start'] + 1]}" for a in found if a["qty"] and a["start"] + 1 < len(toks)), None)
+        lines.append({"item": item, "qty": qty, "price": prices[0]})
+    return lines if len(lines) >= 2 else []
+
+
 def understand(text: str, has_draft: bool = False, today: date | None = None) -> dict:
     """Best-effort parse of one utterance into an intent plus fields. Never raises."""
     amount = parse_amount(text)
     name = parse_name(text, has_draft=has_draft)
     etype = entry_type(text)
     items, fixes = parse_items(text)
+    lines = parse_line_items(text)
+    if lines:  # several priced items: the entry is their total, and the list is kept item by item
+        amount = sum(l["price"] for l in lines)
+        items = ", ".join(f"{l['item']}{' ' + l['qty'] if l['qty'] else ''} ₹{l['price']}" for l in lines)
     due = parse_due(text, today)
     summary = parse_summary(text) if amount is None and not name else None
     if summary and summary.get("dues"):
@@ -540,7 +567,7 @@ def understand(text: str, has_draft: bool = False, today: date | None = None) ->
     else:
         intent = "unclear"
     return {"intent": intent, "customer_name": name, "entry_type": etype, "amount_rupees": amount,
-            "items": items, "item_fixes": fixes, "due_date": due}
+            "items": items, "item_fixes": fixes, "due_date": due, **({"lines": lines} if lines else {})}
 
 
 def script_language(text: str) -> str:

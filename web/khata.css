@@ -191,3 +191,11 @@ h3 { font-size: 15px; margin: 0 0 6px; }
 
 /* Sanity warnings on the entry card (repeat entry, unusual amount) */
 #draftChecks .warn { color: #fbbf24; border-color: rgba(251,191,36,.45); background: rgba(251,191,36,.08); }
+
+/* Itemized entry: one line per item, price on the right */
+.lines { list-style: none; margin: 6px 0 4px; padding: 0; font-size: 14.5px; }
+.lines li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px dashed var(--line-2); }
+.lines li:first-child { border-top: 0; }
+.lines li::before { content: "•"; color: var(--muted); margin-right: 8px; }
+.lines li span:first-child { flex: 1; }
+.lines .price { font-weight: 600; white-space: nowrap; }

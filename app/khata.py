@@ -192,6 +192,8 @@ NEW_TAG = {"hi-IN": "नया ग्राहक", "mr-IN": "नवीन ग�
 
 def readback(draft: dict, lang: str) -> str:
     items = f", {draft['items']}" if draft.get("items") else ""
+    if draft.get("lines"):  # "Ramesh, credit 140 rupees: aata 60, cheeni 80"
+        items = ": " + ", ".join(f"{l['item']} {l['price']}" for l in draft["lines"])
     name = f"{draft['name']} ({NEW_TAG[lang_of(lang)]})" if draft.get("new_customer") else draft["name"]
     return say("readback", lang, name=name, amount=rupees(draft["amount"], lang_of(lang), spell=True),
                type=TYPE_BEFORE[lang_of(lang)][draft["type"]], items=items, due=due_phrase(draft.get("due_date"), lang))
@@ -260,6 +262,7 @@ Rules:
 - Kannada: nooru=100, innooru=200, munnooru=300, naanooru=400, ainooru=500, saavira=1000, eraduvare=2.5x, aivattu=50.
   ಸಾಲ/ಉದ್ರಿ (saala/udri) or "took goods" = udhaar; ಕಟ್ಟಿದರು (kattidaru, paid) = jama. "ರಮೇಶ್‌ಗೆ ... ಕೊಟ್ಟೆ" (I gave to Ramesh) = udhaar,
   "ಸುನೀತಾ ... ಕೊಟ್ಟರು" (Sunita gave) = jama. Return the name without the case ending: ರಮೇಶ್‌ಗೆ -> ರಮೇಶ್.
+- Several items each with its own price ("aata 60, cheeni 80"): amount_rupees is their TOTAL (140).
 - Speech recognition may mishear item names ("chicks packet" is "chips packet"); correct items to the likely kirana product.
 - Keep customer_name as spoken; do not translate or invent surnames. Return only fields from THIS utterance (use null otherwise).
 - Resolve relative dates (Monday/somvar, kal tak, parso, agle hafte, mahine ke end) to YYYY-MM-DD after today."""
@@ -297,6 +300,8 @@ def merge(rules: dict, ai: dict | None) -> dict:
     for k in ("customer_name", "entry_type", "items", "due_date"):
         out[k] = ai.get(k) or rules.get(k)
     out["customer_name"] = clean_name(out["customer_name"])
+    if rules.get("lines"):  # the item list and its prices always come from the rules, never from the model
+        out["lines"], out["items"] = rules["lines"], rules["items"]
     r_name, a_name = rules.get("customer_name"), out["customer_name"]
     for suffix in ("ला", "ने", "नी", "la", "ne", "ni"):
         if r_name and a_name and a_name.endswith(suffix) and \
@@ -467,7 +472,8 @@ def _next_question(sess: dict) -> dict:
 def _apply(draft: dict, u: dict) -> None:
     if u.get("customer_name") and u["customer_name"] != draft.get("name"):
         draft.update(name=u["customer_name"], customer_id=None, new_customer=False)
-    for src, dst in (("amount_rupees", "amount"), ("entry_type", "type"), ("items", "items"), ("due_date", "due_date")):
+    for src, dst in (("amount_rupees", "amount"), ("entry_type", "type"), ("items", "items"), ("due_date", "due_date"),
+                     ("lines", "lines")):
         if u.get(src):
             draft[dst] = u[src]
 

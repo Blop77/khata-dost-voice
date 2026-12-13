@@ -241,7 +241,17 @@ function render(d) {
     $("draftType").className = "badge " + (draft.type || "");
     if (isNew) $("draftAmount").dataset.v = 0;
     Motion.draft(card, $("draftAmount"), draft.amount, isNew);
-    $("draftMeta").textContent = [draft.items, draft.due_date && t("due") + ": " + fmtDate(draft.due_date)].filter(Boolean).join(" · ");
+    // A list said in one breath: one line per item with its price; the big amount above is their total.
+    const lines = draft.lines || [];
+    const ul = $("draftLines");
+    ul.innerHTML = "";
+    for (const l of lines) {
+      const li = el("li");
+      li.append(el("span", "", l.item.charAt(0).toUpperCase() + l.item.slice(1) + (l.qty ? ` · ${l.qty}` : "")), el("span", "price", rupees(l.price)));
+      ul.append(li);
+    }
+    ul.hidden = !lines.length;
+    $("draftMeta").textContent = [!lines.length && draft.items, draft.due_date && t("due") + ": " + fmtDate(draft.due_date)].filter(Boolean).join(" · ");
     const checks = $("draftChecks");
     checks.innerHTML = "";
     if (draft.new_customer || (!draft.customer_id && d.awaiting === "confirm_new_customer")) checks.append(el("span", "", t("newCustomer")));

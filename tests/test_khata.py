@@ -750,3 +750,37 @@ def test_similar_name_still_asks():
     assert out["awaiting"] == "which_customer" and "Sunita" in out["reply"]
     out = say("Rmesh ko 50 ka udhaar", sid="nc5")                   # two Rameshes
     assert out["awaiting"] == "which_customer"
+
+
+# --- itemized entries: each item on its own line, with an automatic total ----------------------
+
+def test_items_with_their_own_prices_are_listed_and_totalled():
+    u = parser.understand("Ramesh ko aata 5 kilo saath rupaye, cheeni 2 kilo assi rupaye, aur ek Maggi baarah rupaye")
+    assert u["amount_rupees"] == 152 and u["customer_name"] == "Ramesh"
+    assert [(l["item"], l["price"]) for l in u["lines"]] == [("aata", 60), ("cheeni", 80), ("maggi", 12)]
+    assert u["lines"][0]["qty"] == "5 kilo" and u["lines"][1]["qty"] == "2 kilo"
+
+
+def test_itemized_entry_in_devanagari():
+    u = parser.understand("रमेश को आटा 5 किलो 60 रुपये, चीनी 2 किलो 80 रुपये")
+    assert u["amount_rupees"] == 140 and [l["price"] for l in u["lines"]] == [60, 80]
+
+
+def test_a_single_item_entry_is_unchanged():
+    u = parser.understand("Ramesh ko aata 5 kilo, 60 rupaye udhaar")
+    assert u["amount_rupees"] == 60 and not u.get("lines")
+    assert parser.understand("800 mein se 300 diye")["amount_rupees"] == 300
+
+
+def test_itemized_read_back_and_save():
+    out = say("Ramesh ko aata 5 kilo saath rupaye, cheeni 2 kilo assi rupaye udhaar", sid="li1")
+    assert out["draft"]["amount"] == 140 and len(out["draft"]["lines"]) == 2
+    assert "140" in out["reply"] and "aata 60" in out["reply"] and "cheeni 80" in out["reply"]
+    out = say("haan", sid="li1")
+    assert out["saved"]["entry"]["amount"] == 140 and "cheeni" in out["saved"]["entry"]["items"]
+
+
+def test_itemized_entry_can_quick_save_when_both_readers_agree(monkeypatch):
+    _ai_agrees(monkeypatch)
+    out = say("Ramesh ko aata saath rupaye, cheeni assi rupaye udhaar", sid="li2")
+    assert out.get("quick") and out["saved"]["entry"]["amount"] == 140

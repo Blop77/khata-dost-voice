@@ -34,6 +34,8 @@
   li:first-child { border-top:0; }
   .what { font-size:14.5px; } .when { color:var(--faint); font-size:12.5px; }
   .amt { font-weight:700; white-space:nowrap; }
+  .items { list-style:disc; margin:4px 0 0; padding-left:18px; color:var(--muted); font-size:13px; }
+  .items li { display:list-item; padding:1px 0; border-top:0; }
   .note { color:var(--faint); font-size:12.5px; text-align:center; margin-top:18px; }
   .error { text-align:center; color:var(--muted); padding:40px 0; }
 </style>
@@ -79,7 +81,11 @@ function render() {
   if (!data) { box.innerHTML = `<p class="error">${esc(s.bad)}</p>`; return; }
   const bal = data.balance;
   const head = bal > 0 ? s.owe : bal < 0 ? s.advance : s.settled;
-  const rows = data.entries.map((e) => `<li><div><div class="what">${esc(e.type === "jama" ? s.paid : s.credit)}${e.items ? " · " + esc(e.items) : ""}</div>
+  // An itemized entry ("aata 5 kilo ₹60, cheeni ₹80") is shown as a small bulleted list under the line.
+  const itemList = (items) => items && items.includes("₹") && items.includes(", ")
+    ? `<ul class="items">${items.split(", ").map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  const inline = (items) => items && !itemList(items) ? " · " + esc(items) : "";
+  const rows = data.entries.map((e) => `<li><div><div class="what">${esc(e.type === "jama" ? s.paid : s.credit)}${inline(e.items)}</div>${itemList(e.items)}
       <div class="when">${esc(fmtDate(e.created_at))}</div></div>
       <div class="amt ${e.type === "jama" ? "clear" : "owe"}">${e.type === "jama" ? "−" : "+"}${rupees(e.amount)}</div></li>`).join("");
   box.innerHTML = `
