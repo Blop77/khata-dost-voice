@@ -168,6 +168,7 @@ def khata_ledger():
         "customers": customers,
         "total_due": sum(c["balance"] for c in customers if c["balance"] > 0),
         "recent": ledger.recent_entries(15),
+        "today": ledger.totals("today"),  # for the day's summary card: udhaar and jama given today, with counts
         "reminders": khata.reminders(),
         "reminder_window_open": khata.reminder_window_open(),
     }

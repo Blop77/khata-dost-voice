@@ -834,3 +834,53 @@ def test_other_front_ends_can_call_the_api():
     assert pre.status_code == 200 and pre.headers.get("access-control-allow-origin") in ("*", origin)
     r = client.get("/api/khata/ledger", headers={"Origin": origin})
     assert r.headers.get("access-control-allow-origin") in ("*", origin)
+
+
+# --- self-corrections said in one breath --------------------------------------------------------
+
+@pytest.mark.parametrize("text, name, amount, has_item, lacks_item", [
+    ("रमेश को आटा 60 रुपये, अरे नहीं आटा नहीं, चावल 90 रुपये उधार", "रमेश", 90, "chawal", "aata"),
+    ("Ramesh ko 200 rupaye udhaar, nahi 300", "Ramesh", 300, None, None),
+    ("Ramesh ko 200 nahi 300 rupaye udhaar", "Ramesh", 300, None, None),
+    ("Ramesh ko do sau, nahi nahi, teen sau udhaar", "Ramesh", 300, None, None),
+    ("Ramesh ko aata 60 rupaye, cheeni 80 rupaye, cheeni hata do, udhaar", "Ramesh", 60, "aata", "cheeni"),
+    ("Ganesh ko 150 udhaar, ruko, Ganesh nahi Ramesh ko", "Ramesh", 150, None, "rusk"),
+    ("Ramesh ko do kilo aata udhaar, nahi nahi aata cancel karo, uski jagah ek kilo cheeni pachaas rupaye", "Ramesh", 50, "cheeni", "aata"),
+])
+def test_self_corrections_keep_only_the_final_version(text, name, amount, has_item, lacks_item):
+    u = parser.understand(text)
+    assert u["intent"] == "entry" and u["self_corrected"]
+    assert u["customer_name"] == name and u["amount_rupees"] == amount and u["entry_type"] == "udhaar"
+    if has_item:
+        assert has_item in (u["items"] or "")
+    if lacks_item:
+        assert lacks_item not in (u["items"] or "")
+
+
+@pytest.mark.parametrize("text", ["Ramesh ko 250 udhaar", "Sunita ne 400 jama kiya", "Ramesh ko aata 60 rupaye, cheeni 80 rupaye udhaar",
+                                  "Ramesh ne paise nahi diye, 250 udhaar likho"])
+def test_plain_sentences_are_not_marked_corrected(text):
+    assert not parser.understand(text).get("self_corrected")
+
+
+def test_no_with_a_new_amount_still_corrects_the_open_draft():
+    assert parser.understand("nahi, 300", has_draft=True)["intent"] == "correct"
+    assert parser.understand("nahi nahi", has_draft=True)["intent"] == "cancel"
+
+
+def test_a_self_corrected_sentence_is_always_read_back_never_quick_saved(monkeypatch):
+    _ai_agrees(monkeypatch)
+    out = say("Ramesh ko 200 rupaye udhaar, nahi 300", sid="sc-quick")
+    assert not out.get("quick") and out["awaiting"] == "confirm" and "300" in out["reply"]
+
+
+def test_ledger_carries_todays_totals_for_the_day_summary_card():
+    from fastapi.testclient import TestClient
+    from app import main
+    ledger.reset_demo()
+    c = TestClient(main.app)
+    before = c.get("/api/khata/ledger").json()["today"]
+    assert set(before) >= {"jama", "jama_count", "udhaar", "udhaar_count"}
+    say("Ramesh ko 120 udhaar", sid="today1"); say("haan", sid="today1")
+    after = c.get("/api/khata/ledger").json()["today"]
+    assert after["udhaar"] == before["udhaar"] + 120 and after["udhaar_count"] == before["udhaar_count"] + 1

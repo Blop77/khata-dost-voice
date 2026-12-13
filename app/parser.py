@@ -522,8 +522,121 @@ def parse_line_items(text: str) -> list[dict]:
     return lines if len(lines) >= 2 else []
 
 
+# --- self-corrections said in one breath ---------------------------------------------------
+# "aata 60, arre nahi aata nahi, chawal 90" / "200 rupaye, nahi 300" / "Ganesh ko 150, ruko, Ganesh nahi Ramesh ko":
+# people fix themselves mid-sentence. The rules keep only the final version; the AI is told the same, and a
+# corrected sentence is always read back (never quick-saved).
+
+NEG = {"nahi", "nahin", "नहीं", "नही", "not", "no", "nako", "नको", "illa", "ಇಲ್ಲ", "alla", "ಅಲ್ಲ"}
+CANCEL_ITEM = NEG | {"hata", "हटा", "hatao", "हटाओ", "cancel", "kaat", "काट", "kaato", "काटो", "mat", "मत", "remove",
+                     "ಬೇಡ", "beda", "tegi", "ತೆಗಿ"}
+FILLERS = {"ruko", "रुको", "ruk", "रुक", "wait", "arre", "अरे", "are", "sorry", "सॉरी", "matlab", "मतलब", "actually",
+           "hmm", "uski", "उसकी", "jagah", "जगह", "instead", "karo", "करो", "kar", "do", "दो", "ek", "minute", "मिनट"}
+CASE_MARKS = {"ko", "को", "ne", "ने", "ka", "का", "ki", "की", "ke", "के", "la", "ला", "ge", "ಗೆ"}
+RUPEE_WORDS = {"rupaye", "rupees", "rupee", "rupay", "rs", "रुपये", "रुपए", "रूपये", "rupe", "ರೂಪಾಯಿ", "rupayi"}
+CLAUSE_SPLIT = re.compile(r"\s*(?:,|।|;|\.\.\.|…|—|\s-\s)\s*")
+_NUMISH = lambda t: _word_value(t) is not None or t in SCALES or t in FRACTIONS or t in MODIFIERS or t in ("so", "sawa", "सवा")
+
+
+def _amount_span(toks: list[str], start: int) -> int:
+    """End (exclusive) of the money amount that begins at toks[start], swallowing a following "rupaye"."""
+    i = start
+    while i < len(toks) and _NUMISH(toks[i]):
+        i += 1
+    while i < len(toks) and toks[i] in RUPEE_WORDS:
+        i += 1
+    return i
+
+
+def _without(raw: list[str], drop: set[int]) -> list[str]:
+    return [t for k, t in enumerate(raw) if k not in drop]
+
+
+def resolve_corrections(text: str) -> tuple[str, bool]:
+    """Returns (the sentence with only its final version kept, whether anything was corrected)."""
+    clauses = [c for c in CLAUSE_SPLIT.split(text) if c.strip()]
+    kept: list[list[str]] = []          # raw tokens of the clauses kept so far
+    corrected, pending_neg = False, False
+    for clause in clauses:
+        raw = raw_tokens(clause)
+        toks = [t.replace("₹", "").replace(",", "").strip().lower() for t in raw]
+        if any(t in ("ruko", "रुको", "wait", "sorry", "सॉरी", "arre", "अरे", "matlab", "मतलब") for t in toks):
+            corrected = True
+        # 1. "A nahi B" inside a clause: amounts, names or items -> keep B
+        k = 1
+        while k < len(toks) - 1:
+            if toks[k] in NEG and toks[k + 1] not in NEG | FILLERS:
+                before = [a for a in find_amounts(" ".join(toks[:k])) if _amount_span(toks, a["start"]) >= k]
+                after = find_amounts(" ".join(toks[k + 1:]))
+                if before and after and after[0]["start"] == 0:
+                    drop = set(range(before[-1]["start"], k + 1))
+                    raw, toks, corrected = _without(raw, drop), _without(toks, drop), True
+                    k = max(1, before[-1]["start"])
+                    continue
+                a = k - 2 if toks[k - 1] in CASE_MARKS and k >= 2 else k - 1
+                A, B = toks[a], toks[k + 1]
+                said_before = any(A in [t.lower() for t in r] for r in kept)
+                if (said_before and A not in STOP and B not in STOP and not _NUMISH(A) and not _NUMISH(B)
+                        and re.fullmatch(r"[\w\u0900-\u0DFF]+", B)):
+                    for r in kept:  # "Ganesh nahi Ramesh": every earlier Ganesh becomes Ramesh
+                        r[:] = [raw[k + 1] if t.lower() == A else t for t in r]
+                    drop = set(range(a, k + 1))
+                    raw, toks, corrected = _without(raw, drop), _without(toks, drop), True
+                    continue
+            k += 1
+        # 2. a clause that cancels an item: "cheeni hata do", "आटा नहीं", "aata cancel karo"
+        item = next((h[0] for t in toks if not re.fullmatch(r"[\d.]+", t) and (h := match_item(t))), None)
+        has_money = any(a["money"] for a in find_amounts(" ".join(toks)))
+        if item and not has_money and any(t in CANCEL_ITEM for t in toks):
+            for r in kept:
+                rt = [t.replace("₹", "").replace(",", "").strip().lower() for t in r]
+                hits = [j for j, t in enumerate(rt) if (h := match_item(t)) and h[0] == item]
+                if not hits:
+                    continue
+                drop = set(hits)
+                for j in hits:  # its quantity ("2 kilo") and, when it was priced on its own, its price
+                    for q in (j - 2, j + 1):
+                        if 0 <= q < len(rt) - 1 and _word_value(rt[q]) is not None and rt[q + 1] in QTY_UNITS:
+                            drop |= {q, q + 1}
+                priced = [a for a in find_amounts(" ".join(rt)) if a["money"]]
+                if len(priced) == 1 and len([1 for t in rt if match_item(t)]) == 1:
+                    drop |= set(range(priced[0]["start"], _amount_span(rt, priced[0]["start"])))
+                r[:] = _without(r, drop)
+            corrected = True
+            continue
+        # 3. a clause that is only "nahi" / "nahi nahi" / "ruko": the next amount replaces the earlier one
+        content = [t for t in toks if t not in NEG and t not in FILLERS]
+        lead_neg = bool(toks) and toks[0] in NEG
+        if not content and any(t in NEG for t in toks) and kept:
+            pending_neg = True
+            continue
+        if not content:
+            continue
+        if (lead_neg or pending_neg) and kept:
+            new = find_amounts(" ".join(content))
+            if any(a["money"] for a in new):
+                for r in reversed(kept):
+                    rt = [t.replace("₹", "").replace(",", "").strip().lower() for t in r]
+                    old = [a for a in find_amounts(" ".join(rt)) if a["money"]]
+                    if old:
+                        r[:] = _without(r, set(range(old[-1]["start"], _amount_span(rt, old[-1]["start"]))))
+                        corrected = True
+                        break
+            raw = [t for t in raw if t.replace(",", "").lower() not in NEG and t.lower() not in FILLERS]
+        pending_neg = False
+        kept.append([t for t in raw if t.lower() not in FILLERS or t.lower() in ("do", "दो", "ek", "kar", "karo")])
+    if not corrected:
+        return text, False
+    return ", ".join(" ".join(r) for r in kept if r), True
+
+
 def understand(text: str, has_draft: bool = False, today: date | None = None) -> dict:
     """Best-effort parse of one utterance into an intent plus fields. Never raises."""
+    original = text
+    if not has_draft:
+        text, corrected = resolve_corrections(text)
+    else:
+        corrected = False
     amount = parse_amount(text)
     name = parse_name(text, has_draft=has_draft)
     etype = entry_type(text)
@@ -567,7 +680,8 @@ def understand(text: str, has_draft: bool = False, today: date | None = None) ->
     else:
         intent = "unclear"
     return {"intent": intent, "customer_name": name, "entry_type": etype, "amount_rupees": amount,
-            "items": items, "item_fixes": fixes, "due_date": due, **({"lines": lines} if lines else {})}
+            "items": items, "item_fixes": fixes, "due_date": due, **({"lines": lines} if lines else {}),
+            **({"self_corrected": True} if corrected else {})}
 
 
 def script_language(text: str) -> str:

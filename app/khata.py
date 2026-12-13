@@ -269,7 +269,7 @@ Rules:
 - Kannada: nooru=100, innooru=200, munnooru=300, naanooru=400, ainooru=500, saavira=1000, eraduvare=2.5x, aivattu=50.
   ಸಾಲ/ಉದ್ರಿ (saala/udri) or "took goods" = udhaar; ಕಟ್ಟಿದರು (kattidaru, paid) = jama. "ರಮೇಶ್‌ಗೆ ... ಕೊಟ್ಟೆ" (I gave to Ramesh) = udhaar,
   "ಸುನೀತಾ ... ಕೊಟ್ಟರು" (Sunita gave) = jama. Return the name without the case ending: ರಮೇಶ್‌ಗೆ -> ರಮೇಶ್.
-- Several items each with its own price ("aata 60, cheeni 80"): amount_rupees is their TOTAL (140).
+- Several items each with its own price ("aata 60, cheeni 80"): amount_rupees is their TOTAL (140).\n- If the speaker corrects themselves mid-sentence (nahi nahi, arre nahi, cancel karo, hata do, uski jagah, sorry, ruko, \"A nahi B\"), use ONLY the final version: drop cancelled items and their prices, and use the last amount and name they settled on.
 - Speech recognition may mishear item names ("chicks packet" is "chips packet"); correct items to the likely kirana product.
 - Keep customer_name as spoken; do not translate or invent surnames. Return only fields from THIS utterance (use null otherwise).
 - Resolve relative dates (Monday/somvar, kal tak, parso, agle hafte, mahine ke end) to YYYY-MM-DD after today."""
@@ -553,6 +553,7 @@ async def handle(sid: str, text: str, language_code: str | None = None) -> dict:
     # Quick save needs one complete sentence that BOTH readers understood the same way.
     sess["quick_candidate"] = bool(
         ai and u["intent"] == "entry" and not meta["trace"]["differ"] and not u.get("amount_conflict")
+        and not rules.get("self_corrected")  # "200, nahi 300": a sentence that changed its mind is always read back
         and u.get("customer_name") and u.get("amount_rupees") and u.get("entry_type")
         and rules.get("amount_rupees") == ai.get("amount_rupees") and rules.get("entry_type") == ai.get("entry_type"))
 
