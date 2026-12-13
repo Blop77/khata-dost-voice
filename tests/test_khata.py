@@ -1102,3 +1102,83 @@ def test_naya_grahak_adds_a_second_person_with_a_taken_name():
     assert len(ledger.customers_with_balance()) == before + 1
     out = say("Sunita ko 50 udhaar", sid="nn2")
     assert out["awaiting"] == "which_customer" and len(out["options"]) == 2
+
+
+# --- reminders by voice -------------------------------------------------------------------
+
+@pytest.fixture
+def window_open(monkeypatch):
+    monkeypatch.setattr(khata, "reminder_window_open", lambda now=None: True)
+
+
+def test_naming_one_customer_reminds_only_them(window_open):
+    out = say("Sunita ko reminder bhejo", sid="r1")
+    assert out["awaiting"] == "send_confirm" and "Sunita" in out["reply"] and "Ramesh" not in out["reply"]
+    out = say("haan", sid="r1")
+    assert [r["name"] for r in out["send"]] == ["Sunita"]
+
+
+def test_a_named_customer_who_is_not_due_yet_can_still_be_reminded_in_their_language(window_open):
+    say("Ganeshla athvan karun dya", sid="r2")
+    out = say("haan", sid="r2")
+    assert [r["name"] for r in out["send"]] == ["Ganesh"] and "बाकी आहे" in out["send"][0]["text"]
+
+
+def test_everyone_words_are_not_customer_names(window_open):
+    for line in ("sab ko reminder bhejo", "सगळ्यांना आठवण पाठवा"):
+        khata.SESSIONS.clear()
+        out = say(line, sid="r3")
+        assert out["awaiting"] == "send_confirm" and "2" in out["reply"]
+
+
+def test_saying_no_to_sending_says_nothing_was_sent(window_open):
+    say("sabko reminder bhejo", sid="r4")
+    out = say("nahi", sid="r4")
+    assert out["reply"] == "ठीक है, मैसेज नहीं भेजा।" and not out.get("send")
+
+
+def test_reminding_someone_who_owes_nothing_or_does_not_exist(window_open):
+    assert "नहीं मिला" in say("Mohan ko reminder bhejo", sid="r5")["reply"]
+    ganesh = ledger.find_customers("Ganesh")[0]
+    ledger.add_entry(ganesh["id"], "jama", 300)
+    assert say("Ganesh ko reminder bhejo", sid="r6")["awaiting"] is None
+
+
+def test_kannada_remind_everyone_answers_in_kannada(window_open):
+    out = say("ಎಲ್ಲರಿಗೂ ನೆನಪಿಸು", sid="r7")
+    assert out["awaiting"] == "send_confirm" and "ಕಳಿಸಲಾ" in out["reply"]
+
+
+def test_no_reminders_after_7pm(monkeypatch):
+    monkeypatch.setattr(khata, "reminder_window_open", lambda now=None: False)
+    out = say("Sunita ko reminder bhejo", sid="r8")
+    assert out["awaiting"] is None and "शाम 7" in out["reply"]
+
+
+@pytest.mark.parametrize("yes", ["हो, पाठवा", "haan bhej do", "ಹೌದು ಕಳಿಸು", "bhejo", "हाँ"])
+def test_a_yes_to_sending_may_name_the_action(window_open, yes):
+    say("Sunita ko reminder bhejo", sid="sy")
+    assert [r["name"] for r in say(yes, sid="sy")["send"]] == ["Sunita"]
+
+
+@pytest.mark.parametrize("no", ["nahi", "mat bhejo", "नको पाठवू", "दो"])
+def test_anything_but_a_clear_yes_sends_nothing(window_open, no):
+    say("Sunita ko reminder bhejo", sid="sn")
+    assert not say(no, sid="sn").get("send")
+
+
+def test_an_unclear_answer_to_sending_asks_once_more_then_gives_up(window_open):
+    say("Sunita ko reminder bhejo", sid="sa")
+    out = say("2.", sid="sa")  # speech-to-text heard a Marathi "हो" as "2."
+    assert out["awaiting"] == "send_confirm" and not out.get("send")
+    assert [r["name"] for r in say("हो", sid="sa")["send"]] == ["Sunita"]
+    say("Sunita ko reminder bhejo", sid="sb")
+    say("hmm", sid="sb")
+    out = say("hmm", sid="sb")
+    assert out["awaiting"] is None and not out.get("send")
+
+
+def test_moving_on_from_the_send_question_sends_nothing(window_open):
+    say("Sunita ko reminder bhejo", sid="sc")
+    out = say("Ganesh ko 100 udhaar", sid="sc")
+    assert not out.get("send") and out["draft"]["name"] == "Ganesh"

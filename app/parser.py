@@ -229,9 +229,18 @@ UNDO = ["undo", "pichli entry", "पिछली entry", "पिछली एं
         "हटाओ", "mita do", "मिटा दो", "delete", "ಹಿಂದಿನ ಎಂಟ್ರಿ", "ಕೊನೆಯ ಎಂಟ್ರಿ", "ಎಂಟ್ರಿ ತೆಗೆ", "ಎಂಟ್ರಿ ಅಳಿಸು",
         "hindina entry", "entry tegi", "entry alisu"]
 SEND = ["bhejo", "bhej do", "bhej de", "bhejna", "भेजो", "भेज दो", "भेज दे", "भेजना", "भेजिए", "send", "पाठव", "पाठवा",
-        "ಕಳಿಸು", "ಕಳಿಸಿ", "kalisu", "kalisi", "message kar", "मैसेज कर", "sabko", "सबको", "dila do", "दिला दो", "dilao", "दिलाओ"]
+        "ಕಳಿಸು", "ಕಳಿಸಿ", "kalisu", "kalisi", "message kar", "मैसेज कर", "sabko", "सबको", "dila do", "दिला दो", "dilao", "दिलाओ",
+        "ಎಲ್ಲರಿಗೂ", "ಎಲ್ಲರಿಗೆ", "ellarigu", "सगळ्यांना", "sagalyanna", "करून द्या", "karun dya", "kar do", "कर दो"]
+EVERYONE = {"sab", "sabhi", "sabh", "sabi", "sare", "saare", "sabko", "सब", "सबको", "सभी", "सारे", "everyone", "all",
+            "sagle", "सगळे", "सगळ्यांना", "ಎಲ್ಲರಿಗೂ", "ಎಲ್ಲರಿಗೆ", "ellarigu"}
+
+
+def is_everyone(name: str | None) -> bool:
+    return bool(name) and name.strip().lower() in EVERYONE
+
+
 REMIND = ["yaad dila", "याद दिला", "reminder", "रिमाइंडर", "message bhej", "मैसेज भेज", "sabko bhej", "सबको भेज", "remind",
-          "ನೆನಪಿಸ", "nenapisu", "ನೆನಪು ಮಾಡ", "ರಿಮೈಂಡರ್"]
+          "ನೆನಪಿಸ", "nenapisu", "ನೆನಪು ಮಾಡ", "ರಿಮೈಂಡರ್", "आठवण", "athvan", "aathvan", "athavan"]
 
 
 YES_WORDS = {"haan", "han", "ha", "haa", "haanji", "हाँ", "हां", "हा", "ok", "okay", "ओके", "theek", "thik", "ठीक", "hai", "है",
@@ -365,7 +374,7 @@ def parse_name(text: str, has_draft: bool = False) -> str | None:
                 if j == 1 and _is_word(toks[0]):
                     name = f"{raw[0]} {name}"
                 return name.strip(" ,.")
-    money_talk = parse_amount(text) is not None or entry_type(text) is not None
+    money_talk = parse_amount(text) is not None or entry_type(text) is not None or _has(text, REMIND)
     for i, tok in enumerate(toks[:3]):
         if re.search(r"(wala|vala|वाला|वाले|wali|वाली)$", tok) or not money_talk:
             continue  # "doodhwala" is a nickname, not Marathi "Ramesh-la"
@@ -780,7 +789,8 @@ def script_language(text: str) -> str:
                 "dega", "kis", "baaki", "hisaab", "rameshla", "lihu", "likho", "likh", "theek", "rupaye", "diye",
                 "kitna", "kitne", "kitni", "mahine", "hafte", "hua", "hue", "mila", "mile", "diya", "aaj", "paisa",
                 "paise", "batao", "kya", "mujhe", "maine", "kal", "abhi", "wala", "gaya", "kiya", "karo", "aur", "bhi",
-                "pichli", "pichla", "hatao", "hata", "mitao"]
+                "pichli", "pichla", "hatao", "hata", "mitao", "bhejo", "bhej", "sabko", "sab", "yaad", "dila", "dilao",
+                "kisko", "kisne", "dena"]
     # Roman Kannada ("Rameshge innooru saala") comes before Roman Marathi: "saala" also ends in "-la"
     kn_words = {"saala", "udri", "houdu", "haudu", "illa", "beda", "eshtu", "kattidru", "kattidaru", "kottru", "kottaru",
                 "innooru", "munnooru", "naanooru", "ainooru", "nooru", "saavira", "aivattu", "ippattu", "ivattu",

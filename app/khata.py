@@ -100,6 +100,14 @@ T = {
                      "en-IN": " {names} fully cleared their khata."},
     "send_ask": {"hi-IN": "{count} लोगों को याद का मैसेज भेजूँ? {names}।", "mr-IN": "{count} जणांना आठवणीचा मेसेज पाठवू का? {names}.",
                  "en-IN": "Send a reminder note to {count} people? {names}."},
+    "send_ask_one": {"hi-IN": "{names} को याद का मैसेज भेजूँ? बाकी {balance}।", "mr-IN": "{names} यांना आठवणीचा मेसेज पाठवू का? बाकी {balance}.",
+                     "en-IN": "Send {names} a reminder note? {balance} due.", "kn-IN": "{names} ಅವರಿಗೆ ನೆನಪಿನ ಮೆಸೇಜ್ ಕಳಿಸಲಾ? ಬಾಕಿ {balance}."},
+    "send_again": {"hi-IN": "मैसेज भेजूँ? हाँ या नहीं बोलिए।", "mr-IN": "मेसेज पाठवू का? हो किंवा नाही सांगा.",
+                   "en-IN": "Shall I send them? Say yes or no.", "kn-IN": "ಮೆಸೇಜ್ ಕಳಿಸಲಾ? ಹೌದು ಅಥವಾ ಬೇಡ ಹೇಳಿ."},
+    "send_cancelled": {"hi-IN": "ठीक है, मैसेज नहीं भेजा।", "mr-IN": "ठीक आहे, मेसेज पाठवला नाही.", "en-IN": "Okay, nothing sent.",
+                       "kn-IN": "ಸರಿ, ಮೆಸೇಜ್ ಕಳಿಸಲಿಲ್ಲ."},
+    "nothing_owed": {"hi-IN": "{name} का कुछ बाकी नहीं है, याद दिलाने की ज़रूरत नहीं।", "mr-IN": "{name} यांचे काही बाकी नाही.",
+                     "en-IN": "{name} owes nothing, so there's nothing to remind.", "kn-IN": "{name} ಅವರ ಬಾಕಿ ಏನೂ ಇಲ್ಲ."},
     "send_go": {"hi-IN": "WhatsApp खोल रहा हूँ। {names} के मैसेज तैयार हैं, बस भेजें दबाइए।{skipped}",
                 "mr-IN": "WhatsApp उघडतो. {names} यांचे मेसेज तयार आहेत, फक्त पाठवा दाबा.{skipped}",
                 "en-IN": "Opening WhatsApp. The notes for {names} are ready, just tap send.{skipped}"},
@@ -649,7 +657,7 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
     # Short replies ("haan", "nahi, 400", "doodhwala") say little about language: keep the conversation's.
     if sess.get("locked_lang"):
         sess["lang"] = sess["locked_lang"]  # the owner picked a screen language: always answer in it
-    elif len(parser.tokens(text)) >= 3:
+    elif len(parser.tokens(text)) >= 3 or (parser.script_language(text) == "kn-IN" and not parser.is_yes(text)):
         guess = parser.script_language(text)
         # Speech recognition knows the spoken language best; for typed text the word-based guess beats the model,
         # which tends to call Roman-script Hinglish ("is mahine kitna jama hua") English.
@@ -711,15 +719,26 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
             return {**_ask_new_customer(sess), **meta}
     if awaiting == "send_confirm":
         sess["awaiting"] = None
-        if u["intent"] == "confirm" or parser.is_yes(text):
-            ready = [r for r in reminders() if r["phone"] and r["consent"]]
-            skipped = [r["name"] for r in reminders() if not (r["phone"] and r["consent"])]
+        ids = sess.pop("remind_ids", None)
+        asked_again = sess.pop("asked_send_again", False)
+        if (u["intent"] == "confirm" and not parser.is_no(text)) or parser.is_yes(text) or _send_yes(text):
+            rem = reminders(ids)
+            ready = [r for r in rem if r["phone"] and r["consent"]]
+            skipped = [r["name"] for r in rem if not (r["phone"] and r["consent"])]
             if ready and reminder_window_open():
                 sk = say("send_skipped", lang, names=", ".join(skipped)) if skipped else ""
                 return {**_reply(sess, say("send_go", lang, names=", ".join(r["name"] for r in ready), skipped=sk)),
                         **meta, "view": "reminders", "send": ready}
             return {**_reply(sess, say("send_hours" if ready else "reminders_none", lang)), **meta}
-        return {**_reply(sess, say("cancelled", lang)), **meta}
+        if parser.is_no(text):
+            return {**_reply(sess, say("send_cancelled", lang)), **meta}
+        if u["intent"] in ("unclear", "confirm") and not u.get("customer_name") and not asked_again:
+            # Neither yes nor no (misheard, "2.", a cough): ask once more instead of giving up
+            sess.update(awaiting="send_confirm", remind_ids=ids, asked_send_again=True)
+            return {**_reply(sess, say("send_again", lang)), **meta}
+        if u["intent"] in ("unclear", "confirm"):
+            return {**_reply(sess, say("send_cancelled", lang)), **meta}
+        awaiting = None  # the owner moved on ("Ramesh ko 200 udhaar"): nothing is sent, and the new request is handled
     if awaiting == "undo_confirm":
         sess["awaiting"] = None
         if u["intent"] == "confirm" or parser.is_yes(text):
@@ -821,7 +840,30 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
         sess["awaiting"] = "undo_confirm"
         return {**_reply(sess, say("undo_confirm", lang, name=e["name"], amount=rupees(e["amount"], lang),
                                    type=TYPE[lang][e["type"]])), **meta}
+    if intent == "send_reminders" and u.get("customer_name") and not parser.is_everyone(u["customer_name"]):
+        # "Sunita ko reminder bhejo": only Sunita, even if she isn't due yet, as long as she owes something
+        matches = ledger.find_customers(u["customer_name"])
+        if not matches:
+            return {**_reply(sess, say("unknown_customer", lang, name=u["customer_name"])), **meta}
+        owing = [m for m in matches if ledger.balance(m["id"]) > 0]  # "Ramesh": every Ramesh who owes, each named in the question
+        if not owing:
+            return {**_reply(sess, say("nothing_owed", lang, name=matches[0]["name"])), **meta}
+        rem = reminders([m["id"] for m in owing])
+        ready = [r for r in rem if r["phone"] and r["consent"]]
+        if not ready:
+            return {**_reply(sess, say("send_none_ready", lang, names=", ".join(r["name"] for r in rem))), **meta,
+                    "view": "reminders", "reminders": rem}
+        if not reminder_window_open():
+            return {**_reply(sess, say("send_hours", lang)), **meta, "view": "reminders", "reminders": rem}
+        sess["awaiting"], sess["remind_ids"] = "send_confirm", [r["customer_id"] for r in ready]
+        if len(ready) == 1:
+            text = say("send_ask_one", lang, names=ready[0]["name"], balance=rupees(ready[0]["balance"], lang_of(lang)))
+        else:
+            text = say("send_ask", lang, count=len(ready), names=", ".join(
+                f'{r["name"]} {rupees(r["balance"], lang_of(lang))}' for r in ready))
+        return {**_reply(sess, text), **meta, "view": "reminders", "reminders": rem}
     if intent == "send_reminders":
+        sess.pop("remind_ids", None)
         rem = reminders()
         if not rem:
             return {**_reply(sess, say("reminders_none", lang)), **meta, "view": "reminders", "reminders": []}
@@ -845,15 +887,32 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
     return {**_reply(sess, say("unclear", lang)), **meta}
 
 
+SEND_YES = {"bhejo", "bhej", "bhejna", "bhejiye", "do", "de", "भेजो", "भेज", "भेजिए", "दो", "दे", "पाठवा", "पाठव", "pathva", "पाठा",
+            "send", "it", "them", "ಕಳಿಸು", "ಕಳಿಸಿ", "kalisu", "kalisi", "करो", "karo"}
+
+
+def _send_yes(text: str) -> bool:
+    """A yes to "send the reminders?" may name the action: "हो, पाठवा", "haan bhej do", "ಹೌದು ಕಳಿಸು", "bhejo"."""
+    toks = parser.tokens(text)
+    if not toks or len(toks) > 4 or parser.is_no(text):
+        return False
+    weak = {"do", "दो", "de", "दे", "hai", "है", "ji", "जी", "karo", "करो", "kar", "कर", "lo", "लो", "it", "them"}
+    strong = {"bhejo", "भेजो", "पाठवा", "पाठा", "pathva", "send", "ಕಳಿಸು", "ಕಳಿಸಿ", "kalisu", "kalisi", "bhejiye", "भेजिए"}
+    return all(t in parser.YES_WORDS or t in SEND_YES for t in toks) and any(
+        (t in parser.YES_WORDS and t not in weak) or t in strong for t in toks)
+
+
 def reminder_window_open(now=None) -> bool:
     """Reminders go out 8 am - 7 pm only (the RBI fair-practice hours, adopted voluntarily), shop time."""
     return 8 <= (now or clock.now()).hour < 19
 
 
-def reminders() -> list[dict]:
-    """Everyone due today or earlier, with a ready-to-send message in the customer's language."""
+def reminders(ids: list[int] | None = None) -> list[dict]:
+    """Everyone due today or earlier (or the customers asked for by name, if they owe anything),
+    with a ready-to-send message in the customer's language."""
     out = []
-    for c in ledger.due_customers():
+    chosen = [c for c in ledger.customers_with_balance() if c["id"] in ids and c["balance"] > 0] if ids else None
+    for c in (chosen if ids else ledger.due_customers()):
         text = reminder_text(c)
         out.append({"customer_id": c["id"], "name": c["name"], "balance": c["balance"], "due_date": c["due_date"],
                     "phone": c["phone"], "consent": bool(c["reminder_consent"]), "language": lang_of(c["language"]),
