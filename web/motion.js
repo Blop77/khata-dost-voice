@@ -15,9 +15,9 @@
       tl.from(".seal", { y: 6, opacity: 0, duration: 0.5 })
         .from(".top h1, .tagline, .shop", { y: 14, opacity: 0, duration: 0.6, stagger: 0.08 }, "-=0.45")
         .from(".total", { y: 14, opacity: 0, duration: 0.6 }, "-=0.5")
-        .from(".talk", { y: 30, opacity: 0, duration: 0.8 }, "-=0.35")
+        .from(".talk", { y: 30, opacity: 0, duration: 0.8, clearProps: "transform" }, "-=0.35")
         .from(".mic-wrap", { scale: 0.92, opacity: 0, duration: 0.6 }, "-=0.45")
-        .from(".side > .card", { y: 30, opacity: 0, duration: 0.7, stagger: 0.1 }, "-=0.55");
+        .from(".side > .card", { y: 30, opacity: 0, duration: 0.7, stagger: 0.1, clearProps: "transform" }, "-=0.55");
     },
 
     // The app's sentence arrives word by word (whole words, so Devanagari ligatures stay intact).
