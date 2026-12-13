@@ -8,7 +8,9 @@ Built for **India Runs on Voice** (Scaler × Wispr Flow), Round 2 · theme: *Liv
 
 **Demo video (2:47):** https://youtu.be/ZpQHA0AzN1M
 
-**Live demo:** https://blop77.github.io/khata-dost-voice/ (use Chrome and allow the mic). This fixed link checks that the demo server is up and forwards you to it. If the server is down, it shows the video and the one-command way to run the app yourself.
+**Live app (Say Khata):** https://khata-dost-voice.vercel.app (use Chrome and allow the mic; say **"Khata"** to start). It's the dark, voice-first front end in [`say-khata/`](say-khata/), running on the same API.
+
+**Classic demo:** https://blop77.github.io/khata-dost-voice/ (use Chrome and allow the mic). This fixed link checks that the demo server is up and forwards you to it. If the server is down, it shows the video and the one-command way to run the app yourself.
 
 ## Run it (one command, no keys needed)
 
