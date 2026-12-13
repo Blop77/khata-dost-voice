@@ -151,6 +151,7 @@ async function sendTurn(form) {
   setStatus(t("thinking"));
   form.append("session", SESSION_ID);
   form.append("ui_lang", UI_CODE[I.lang] || "hi-IN");
+  form.append("quick", $("quick").checked ? "1" : "0");
   try {
     const res = await fetch("/api/khata/turn", { method: "POST", body: form });
     let data;
@@ -202,12 +203,13 @@ function renderHow(d) {
   row(t("howAi"), tr.ai ? readingText(tr.ai) : t("howAiOff"), tr.ai ? "" : "faint");
   const names = { amount: t("fAmount"), type: t("fType"), name: t("fName") };
   let result;
-  if (tr.differ && tr.differ.length) result = t("howDiffer", { f: tr.differ.map((f) => names[f] || f).join(", ") });
+  if (d.quick) result = t("howQuick");
+  else if (tr.differ && tr.differ.length) result = t("howDiffer", { f: tr.differ.map((f) => names[f] || f).join(", ") });
   else if (tr.ai && d.awaiting === "confirm") result = t("howAgree");
   else if (!tr.ai) result = t("howRulesOnly");
   else result = "✅ " + readingText(tr.used);
   row(t("howResult"), result, tr.differ && tr.differ.length ? "warn" : "ok");
-  if (d.awaiting === "confirm") {
+  if (d.awaiting === "confirm" || d.quick) {
     const w = d.warnings || [];
     row(t("howChecks"), w.length ? w.map((k) => (k === "duplicate" ? t("warnDuplicate") : t("warnUnusual"))).join(" · ") : t("howChecksOk"),
         w.length ? "warn" : "ok");
@@ -360,6 +362,9 @@ async function showDetail(id) {
 }
 
 // ---------- wiring ----------
+// Quick save is remembered per browser (on unless the owner turned it off).
+try { $("quick").checked = localStorage.getItem("khata-quick") !== "0"; } catch (e) { /* private mode: keep the default */ }
+$("quick").onchange = () => { try { localStorage.setItem("khata-quick", $("quick").checked ? "1" : "0"); } catch (e) { /* ignore */ } };
 $("mic").onclick = () => (rec ? stopRecording() : startRecording());
 $("yesBtn").onclick = () => sendText("haan");
 $("noBtn").onclick = () => sendText("nahi");

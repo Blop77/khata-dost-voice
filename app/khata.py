@@ -8,6 +8,7 @@ Trust rules this module enforces:
 import json
 import os
 import re
+import time
 from datetime import date
 
 from app import brain, clock, ledger, parser
@@ -15,6 +16,8 @@ from app import brain, clock, ledger, parser
 SHOP = os.getenv("SHOP_NAME", "Sharma Store")
 TEMPLATE_LANGS = {"hi-IN", "mr-IN", "en-IN", "kn-IN"}
 BIG_AMOUNT = 5000  # amounts above this are also read digit by digit
+QUICK_MAX = 2000   # quick save (no "haan" needed) only below this; bigger amounts always ask
+UNDO_WINDOW = 120  # seconds in which "galat" undoes a quick save
 
 # One conversation per browser tab. In-memory is fine for a single-shop prototype.
 SESSIONS: dict[str, dict] = {}
@@ -22,6 +25,11 @@ SESSIONS: dict[str, dict] = {}
 
 def session(sid: str) -> dict:
     return SESSIONS.setdefault(sid, {"draft": None, "awaiting": None, "options": [], "lang": "hi-IN", "turns": 0})
+
+
+def set_quick(sid: str, on: bool) -> None:
+    """Quick save: routine entries save in one sentence (with "galat" to undo). On by default; the owner can turn it off."""
+    session(sid)["quick"] = bool(on)
 
 
 def prefer_language(sid: str, ui_lang: str | None) -> None:
@@ -107,6 +115,16 @@ T = {
     "unclear": {"hi-IN": "समझ नहीं आया। ऐसे बोलिए: रमेश को ढाई सौ का उधार।",
                 "mr-IN": "समजले नाही. असे सांगा: रमेशला अडीचशे उधार.",
                 "en-IN": "Sorry, I didn't get that. Try: Ramesh, 250 credit."},
+    "quick_saved": {"hi-IN": "लिख दिया: {name}, {type} {amount}। कुल बाकी {balance}।",
+                    "mr-IN": "लिहिले: {name}, {type} {amount}. एकूण बाकी {balance}.",
+                    "en-IN": "Saved: {name}, {type} {amount}. Total due {balance}.",
+                    "kn-IN": "ಬರೆದೆ: {name}, {type} {amount}. ಒಟ್ಟು ಬಾಕಿ {balance}."},
+    "undo_hint": {"hi-IN": " ग़लत हो तो \"ग़लत\" बोलिए।", "mr-IN": " चूक असेल तर \"चूक\" म्हणा.",
+                  "en-IN": " Say \"wrong\" to undo.", "kn-IN": " ತಪ್ಪಾದರೆ \"ತಪ್ಪು\" ಅನ್ನಿ."},
+    "confirm_new_entry": {"hi-IN": "{name} नया ग्राहक है: {type} {amount}। लिख दूँ?",
+                          "mr-IN": "{name} नवीन ग्राहक आहेत: {type} {amount}. लिहू का?",
+                          "en-IN": "{name} is a new customer: {type} {amount}. Shall I save it?",
+                          "kn-IN": "{name} ಹೊಸ ಗ್ರಾಹಕರು: {type} {amount}. ಬರೆಯಲಾ?"},
     "warn_duplicate": {"hi-IN": "ध्यान दें: {name} का यही {amount} {type} {mins} मिनट पहले लिखा जा चुका है।",
                        "mr-IN": "लक्षात घ्या: {name} यांचे हेच {amount} {type} {mins} मिनिटांपूर्वी लिहिले आहे.",
                        "en-IN": "Note: the same {amount} {type} for {name} was saved {mins} min ago.",
@@ -342,7 +360,16 @@ def _resolve_customer(sess: dict) -> dict | None:
         sess["awaiting"], sess["options"] = "which_customer", [{"id": m["id"], "name": m["name"]} for m in matches[:3]]
         return _reply(sess, say("which", lang, options=", ".join(m["name"] for m in matches[:3])))
     sess["awaiting"] = "confirm_new_customer"
-    return _reply(sess, say("confirm_new", lang, name=draft["name"]))
+    return _ask_new_customer(sess)
+
+
+def _ask_new_customer(sess: dict) -> dict:
+    """"Mohan is a new customer: credit 100. Save?": one question instead of two when the entry is complete."""
+    d, lang = sess["draft"], sess["lang"]
+    if d.get("amount") and d.get("type"):
+        return _reply(sess, say("confirm_new_entry", lang, name=d["name"], type=TYPE_BEFORE[lang_of(lang)][d["type"]],
+                                amount=rupees(d["amount"], lang_of(lang), spell=True)))
+    return _reply(sess, say("confirm_new", lang, name=d["name"]))
 
 
 def pick_option(text: str, options: list[dict]) -> dict | None:
@@ -404,9 +431,12 @@ def entry_checks(d: dict, lang: str) -> list[tuple[str, str]]:
 
 
 def _confirm_reply(sess: dict) -> dict:
-    """The read-back, with any sanity warnings spoken first."""
+    """The read-back, with any sanity warnings spoken first. A routine entry that passed every check saves at once."""
     d, lang = sess["draft"], sess["lang"]
     found = entry_checks(d, lang)
+    if (sess.get("quick_candidate") and sess.get("quick", True) and not found and d.get("customer_id")
+            and not d.get("new_customer") and d.get("amount") and d["amount"] < QUICK_MAX):
+        return _save(sess, d.get("heard") or "", quick=True)
     text = " ".join([w for _, w in found] + [readback(d, lang)])
     return _reply(sess, text, warnings=[k for k, _ in found])
 
@@ -437,7 +467,7 @@ def _apply(draft: dict, u: dict) -> None:
             draft[dst] = u[src]
 
 
-def _save(sess: dict, heard: str) -> dict:
+def _save(sess: dict, heard: str, quick: bool = False) -> dict:
     d, lang = sess["draft"], sess["lang"]
     new = False
     if not d.get("customer_id"):
@@ -454,9 +484,14 @@ def _save(sess: dict, heard: str) -> dict:
         text = say("saved_advance", lang, name=d["name"], balance=rupees(-bal, lang_of(lang)))
     if new:
         text += T["new_customer"][lang_of(lang)]
+    if quick:  # nobody said "haan", so say exactly what was written, and how to take it back
+        L = lang_of(lang)
+        text = say("quick_saved", lang, name=d["name"], type=TYPE_BEFORE[L][d["type"]], amount=rupees(d["amount"], L),
+                   balance=rupees(max(bal, 0), L)) + T["undo_hint"][L]
+        sess["quick_saved"] = {"entry_id": entry["id"], "at": time.time()}
     sess.update(draft=None, awaiting=None, options=[])
-    return _reply(sess, text, saved={"entry": entry, "balance": bal, "customer": customer,
-                                     "receipt": receipt_text(customer, entry, bal)})
+    return _reply(sess, text, quick=quick, saved={"entry": entry, "balance": bal, "customer": customer,
+                                                  "receipt": receipt_text(customer, entry, bal)})
 
 
 async def handle(sid: str, text: str, language_code: str | None = None) -> dict:
@@ -466,6 +501,21 @@ async def handle(sid: str, text: str, language_code: str | None = None) -> dict:
         return _reply(sess, say("not_heard", sess["lang"]))
 
     sess["turns"] = sess.get("turns", 0) + 1
+    sess["quick_candidate"] = False
+    # Right after a quick save, "galat" takes it back; "nahi, teen sau" takes it back and re-opens it with 300.
+    qs = sess.pop("quick_saved", None)
+    if qs and time.time() - qs["at"] < UNDO_WINDOW and parser.is_no(text) and parser.parse_name(text) is None:
+        gone = ledger.delete_entry(qs["entry_id"])
+        if gone:
+            lang = sess["lang"]
+            new_amount = parser.parse_amount(text)
+            if new_amount:
+                sess.update(awaiting="confirm", options=[], draft={
+                    "name": gone["name"], "customer_id": gone["customer_id"], "new_customer": False, "type": gone["type"],
+                    "amount": new_amount, "items": gone.get("items"), "due_date": gone.get("due_date"), "heard": text})
+                return _confirm_reply(sess)
+            return _reply(sess, say("undone", lang, name=gone["name"],
+                                    balance=rupees(max(ledger.balance(gone["customer_id"]), 0), lang_of(lang))), undone=gone)
     rules, ai = await understand(sess, text)
     u = merge(rules, ai)
     # Short replies ("haan", "nahi, 400", "doodhwala") say little about language: keep the conversation's.
@@ -476,6 +526,11 @@ async def handle(sid: str, text: str, language_code: str | None = None) -> dict:
         sess["lang"] = lang_of(language_code or guess)
     lang, awaiting = sess["lang"], sess.get("awaiting")
     meta = {"source": u["source"], "item_fixes": u.get("item_fixes") or [], "heard": text, "trace": trace(rules, ai, u)}
+    # Quick save needs one complete sentence that BOTH readers understood the same way.
+    sess["quick_candidate"] = bool(
+        ai and u["intent"] == "entry" and not meta["trace"]["differ"] and not u.get("amount_conflict")
+        and u.get("customer_name") and u.get("amount_rupees") and u.get("entry_type")
+        and rules.get("amount_rupees") == ai.get("amount_rupees") and rules.get("entry_type") == ai.get("entry_type"))
 
     # A different customer's name means a brand-new entry: never carry the old draft's items or amount over.
     draft = sess.get("draft")
@@ -506,6 +561,9 @@ async def handle(sid: str, text: str, language_code: str | None = None) -> dict:
     if awaiting == "confirm_new_customer":
         if u["intent"] == "confirm" or parser.is_yes(text):
             sess["draft"]["new_customer"] = True
+            d = sess["draft"]
+            if d.get("amount") and d.get("type"):  # the one question already read the entry back
+                return {**_save(sess, text), **meta}
             return {**_next_question(sess), **meta}
         if parser.is_no(text) and not u.get("customer_name"):
             sess["draft"]["name"] = None
@@ -519,7 +577,7 @@ async def handle(sid: str, text: str, language_code: str | None = None) -> dict:
             return {**_next_question(sess), **meta}
         if any(u.get(k) for k in ("amount_rupees", "entry_type", "items", "due_date")) and not u.get("customer_name"):
             _apply(sess["draft"], u)  # keep the extra detail, but still need a yes on the new name
-            return {**_reply(sess, say("confirm_new", lang, name=sess["draft"]["name"])), **meta}
+            return {**_ask_new_customer(sess), **meta}
     if awaiting == "undo_confirm":
         sess["awaiting"] = None
         if u["intent"] == "confirm" or parser.is_yes(text):

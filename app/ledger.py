@@ -203,6 +203,17 @@ def undo_last() -> dict | None:
         return dict(row)
 
 
+def delete_entry(entry_id: int) -> dict | None:
+    """Soft-deletes one entry (kept for audit), e.g. a quick save the owner called wrong."""
+    with db() as conn:
+        row = conn.execute("SELECT e.*, c.name FROM entries e JOIN customers c ON c.id=e.customer_id "
+                           "WHERE e.id=? AND deleted_at IS NULL", (entry_id,)).fetchone()
+        if not row:
+            return None
+        conn.execute("UPDATE entries SET deleted_at=? WHERE id=?", (_now(), entry_id))
+        return dict(row)
+
+
 def balance(customer_id: int) -> int:
     with db() as conn:
         row = conn.execute(

@@ -88,9 +88,11 @@ def test_ambiguous_name_asks_which():
 def test_new_customer_needs_confirmation_and_keeps_amount():
     r = say("Vijay ko udhaar")
     assert r["awaiting"] == "confirm_new_customer"
-    say("saat hazaar do sau")
+    r = say("saat hazaar do sau")
+    # one question now carries the whole entry; big amounts are still spelled out digit by digit
+    assert r["awaiting"] == "confirm_new_customer" and "7 2 0 0" in r["reply"]
     r = say("haan")
-    assert r["draft"]["amount"] == 7200 and "7 2 0 0" in r["reply"]  # big amounts are spelled out
+    assert r.get("saved") and ledger.balance(ledger.find_customers("Vijay")[0]["id"]) == 7200
 
 
 def test_stale_readback_is_never_saved_by_a_stray_yes():
@@ -662,3 +664,61 @@ def test_warnings_in_english_and_new_customers_are_not_flagged():
     out = say("Ramesh 25000 credit", sid="big5")
     assert "bigger than usual" in out["reply"]
     assert say("Mohan ko 5000 udhaar", "haan", sid="big6").get("warnings", []) == []
+
+
+# --- quick save: one sentence for routine entries, "galat" to undo ---------------------------
+
+def _ai_agrees(monkeypatch, **override):
+    """A stand-in AI that reads exactly what the rules read (both readers agree), unless told otherwise."""
+    async def fake(sess, text):
+        rules = parser.understand(text, has_draft=bool(sess.get("draft")))
+        ai = {"intent": rules["intent"], "customer_name": rules.get("customer_name"), "entry_type": rules.get("entry_type"),
+              "amount_rupees": rules.get("amount_rupees"), "items": None, "due_date": None, "period": None,
+              "language": "hi-IN", **override}
+        return rules, ai
+    monkeypatch.setattr(khata, "understand", fake)
+
+
+def test_routine_entry_saves_in_one_sentence(monkeypatch):
+    _ai_agrees(monkeypatch)
+    out = say("Ramesh ko dhai sau ka udhaar", sid="q1")
+    assert out.get("saved") and out.get("quick") and out["awaiting"] is None
+    assert "लिख दिया" in out["reply"] and "250" in out["reply"] and "ग़लत" in out["reply"]
+    assert ledger.balance(ledger.find_customers("Ramesh")[0]["id"]) == 750
+
+
+def test_galat_right_after_a_quick_save_removes_it(monkeypatch):
+    _ai_agrees(monkeypatch)
+    say("Ramesh ko dhai sau ka udhaar", sid="q2")
+    out = say("galat", sid="q2")
+    assert "हटा दिया" in out["reply"] and ledger.balance(ledger.find_customers("Ramesh")[0]["id"]) == 500
+
+
+def test_correction_right_after_a_quick_save_reopens_the_entry(monkeypatch):
+    _ai_agrees(monkeypatch)
+    say("Ramesh ko dhai sau ka udhaar", sid="q3")
+    out = say("nahi, teen sau", sid="q3")
+    assert ledger.balance(ledger.find_customers("Ramesh")[0]["id"]) == 500   # the 250 was taken back
+    assert out["draft"]["amount"] == 300 and out["awaiting"] == "confirm"    # and 300 waits for a yes
+
+
+def test_quick_save_still_asks_when_anything_is_risky(monkeypatch):
+    _ai_agrees(monkeypatch)
+    assert say("Ramesh ko 2500 ka udhaar", sid="q4")["awaiting"] == "confirm"            # big amount
+    say("nahi", sid="q4")
+    _ai_agrees(monkeypatch, amount_rupees=350)
+    assert say("Ramesh ko dhai sau ka udhaar", sid="q5")["awaiting"] == "amount_check"  # readers disagree
+    _ai_agrees(monkeypatch)
+    khata.set_quick("q6", False)
+    assert say("Ramesh ko dhai sau ka udhaar", sid="q6")["awaiting"] == "confirm"       # owner turned it off
+
+
+def test_no_quick_save_without_the_ai_cross_check():
+    assert say("Ramesh ko dhai sau ka udhaar", sid="q7")["awaiting"] == "confirm"
+
+
+def test_new_customer_is_one_question_not_two():
+    out = say("Mohan ko sau rupaye udhaar", sid="q8")
+    assert out["awaiting"] == "confirm_new_customer" and "नया ग्राहक" in out["reply"] and "100" in out["reply"]
+    out = say("haan", sid="q8")
+    assert out.get("saved") and ledger.balance(ledger.find_customers("Mohan")[0]["id"]) == 100

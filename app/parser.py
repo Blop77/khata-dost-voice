@@ -216,7 +216,7 @@ YES = ["haan", "han", "ha", "haa", "हाँ", "हां", "हा", "ok", "ok
        "likh do", "likho", "लिख दो", "लिखो", "yes", "ji", "जी", "ho", "हो", "बरोबर", "barobar", "save",
        "ಹೌದು", "houdu", "haudu", "ಸರಿ", "sari", "ಹಾ", "ಹಾಂ", "ಹೂಂ", "ಓಕೆ", "ಬರೆ", "ಬರೀರಿ", "ಬರಿ", "bari", "ಆಯ್ತು", "aaytu"]
 NO = ["nahi", "nahin", "नहीं", "नही", "na", "ना", "no", "galat", "गलत", "mat", "मत", "cancel", "रहने दो", "rehne do", "nako", "नको",
-      "ಇಲ್ಲ", "illa", "ಬೇಡ", "ಬೇಡಾ", "beda"]
+      "ಇಲ್ಲ", "illa", "ಬೇಡ", "ಬೇಡಾ", "beda", "ग़लत", "wrong", "ತಪ್ಪು", "tappu", "चूक"]
 DUES = ["kis kis", "किस किस", "किस-किस", "kiska kiska", "sabka hisaab", "सबका हिसाब", "kaun kaun", "कौन कौन",
         "list", "लिस्ट", "baaki hai", "बाकी है", "बाकी हैं", "who owes", "dues", "kitne log",
         "ಯಾರ್ಯಾರು", "yaaryaaru", "ಯಾರು ಯಾರು", "ಬಾಕಿ ಇದ್ದಾರೆ", "ಬಾಕಿ ಇದೆ", "baaki iddare", "ಯಾರು ಎಷ್ಟು"]
