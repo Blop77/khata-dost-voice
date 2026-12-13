@@ -84,6 +84,9 @@ T = {
                  "en-IN": "Did {name} take credit or pay you?"},
     "ask_name": {"hi-IN": "किसके नाम लिखूँ?", "mr-IN": "कोणाच्या नावावर लिहू?", "en-IN": "Whose account is this for?"},
     "which": {"hi-IN": "कौन से? {options}", "mr-IN": "कोणते? {options}", "en-IN": "Which one? {options}"},
+    "customer_twins": {"hi-IN": "{count} {name} हैं: {list} बाकी।", "mr-IN": "{count} {name} आहेत: {list} बाकी.",
+                       "en-IN": "There are {count} customers named {name}: {list} due.",
+                       "kn-IN": "{name} ಹೆಸರಿನ {count} ಗ್ರಾಹಕರು: {list} ಬಾಕಿ."},
     "confirm_new": {"hi-IN": "{name} नया ग्राहक है। सही?", "mr-IN": "{name} नवीन ग्राहक आहेत. बरोबर?",
                     "en-IN": "{name} is a new customer. Correct?"},
     "amount_check": {"hi-IN": "{a} या {b}? फिर से रकम बोलिए।", "mr-IN": "{a} की {b}? पुन्हा रक्कम सांगा.",
@@ -352,6 +355,8 @@ def merge(rules: dict, ai: dict | None) -> dict:
             out["customer_name"] = r_name  # the model kept a Marathi case ending: "रमेशला" / "Rameshla" is Ramesh
             break
     out["period"] = ai.get("period") or rules.get("period")
+    if rules.get("force_new"):
+        out["force_new"], out["customer_name"] = True, rules["customer_name"]
     if rules["intent"] == "send_reminders" and ai["intent"] in ("reminders", "unclear", "entry", "dues_query"):
         out["intent"] = "send_reminders"
     if rules["intent"] == "paid_query" and ai["intent"] != "confirm":
@@ -421,15 +426,20 @@ def _resolve_customer(sess: dict) -> dict | None:
     return None
 
 
+ORDINAL = {"hi-IN": ["पहले वाले", "दूसरे वाले", "अगले"], "mr-IN": ["पहिले", "दुसरे", "पुढचे"],
+           "en-IN": ["the first", "the second", "the next"], "kn-IN": ["ಮೊದಲನೆಯವರು", "ಎರಡನೆಯವರು", "ಮುಂದಿನವರು"]}
+
+
 def _options(matches: list[dict], lang: str) -> list[dict]:
     """The customers to choose from. Two with the very same name are told apart by what they owe."""
     keys = [m["name_key"] for m in matches]
     out = []
     for m in matches:
         label = m["name"]
+        bal = ledger.balance(m["id"])
         if keys.count(m["name_key"]) > 1:
-            label += {"hi-IN": ", बाकी ", "mr-IN": ", बाकी ", "en-IN": ", owing "}.get(lang, ", ") + rupees(max(ledger.balance(m["id"]), 0), lang_of(lang))
-        out.append({"id": m["id"], "name": m["name"], "label": label})
+            label += {"hi-IN": ", बाकी ", "mr-IN": ", बाकी ", "en-IN": ", owing "}.get(lang, ", ") + rupees(max(bal, 0), lang_of(lang))
+        out.append({"id": m["id"], "name": m["name"], "label": label, "balance": bal})
     return out
 
 
@@ -451,10 +461,16 @@ def pick_option(text: str, options: list[dict]) -> dict | None:
     new_opt = next((o for o in options if o.get("new")), None)
     if new_opt and re.search(r"naya|naye|नया|नए|new|नवीन|navin", text.lower()):
         return new_opt
+    said_amount = parser.parse_amount(text)
+    by_balance = [o for o in options if said_amount and o.get("balance") == said_amount]
+    if len(by_balance) == 1:  # "नब्बे वाले": the one who owes 90
+        return by_balance[0]
     if re.search(r"pehl|पहल|first|pahil|पहिल", text.lower()):
         return options[0]
     if re.search(r"dusr|दूसर|second|dusra", text.lower()) and len(options) > 1:
         return options[1]
+    if re.search(r"teesr|tisr|तीसर|third", text.lower()) and len(options) > 2:
+        return options[2]
     best, best_score = None, 0.0
     for opt in options:
         key = ledger.name_key(opt["name"])
@@ -537,6 +553,8 @@ def _apply(draft: dict, u: dict) -> None:
                      ("lines", "lines")):
         if u.get(src):
             draft[dst] = u[src]
+    if u.get("force_new") and u.get("customer_name"):
+        draft.update(customer_id=None, new_customer=True)  # the owner said "naya grahak": never the existing one
 
 
 def _save(sess: dict, heard: str, quick: bool = False) -> dict:
@@ -783,6 +801,11 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
         matches = ledger.find_customers(u.get("customer_name") or "")
         if not matches:
             return {**_reply(sess, say("unknown_customer", lang, name=u.get("customer_name") or "")), **meta}
+        twins = [m for m in matches if m["name_key"] == matches[0]["name_key"]]
+        if len(twins) > 1:  # two customers with the very same name: say both
+            lst = ", ".join(f'{ORDINAL[lang_of(lang)][min(i, 2)]} {rupees(max(ledger.balance(m["id"]), 0), lang_of(lang))}'
+                            for i, m in enumerate(twins))
+            return {**_reply(sess, say("customer_twins", lang, count=len(twins), name=twins[0]["name"], list=lst)), **meta}
         c = ledger.customer_detail(matches[0]["id"])
         last = ""
         if c["entries"]:

@@ -311,11 +311,11 @@ function render(d) {
   const box = $("optionsBox");
   box.innerHTML = "";
   box.hidden = !(d.options && d.options.length && d.awaiting === "which_customer");
-  for (const o of d.options || []) {
-    const b = el("button", "", o.name);
-    b.onclick = () => sendText(o.name);
+  (d.options || []).forEach((o, i) => {
+    const b = el("button", "", o.label || o.name);  // same-name customers are told apart by what they owe
+    b.onclick = () => sendText(["pehla", "dusra", "teesra"][i] || o.name);
     box.append(b);
-  }
+  });
 
   if (d.saved) {
     $("receipt").hidden = false;

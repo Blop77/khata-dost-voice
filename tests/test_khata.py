@@ -1054,3 +1054,51 @@ def test_entries_said_together_each_wait_for_their_own_yes(monkeypatch):
     assert out["awaiting"] == "confirm" and not out.get("saved") and out["draft"]["name"] == "Sunita"
     say("nahi", sid="two")
     assert ledger.balance(ledger.find_customers("Sunita")[0]["id"]) == 800
+
+
+# --- the same name twice --------------------------------------------------------------------
+
+def _twins():
+    a = ledger.add_customer("Ramesh Kumar"); ledger.add_entry(a["id"], "udhaar", 400)
+    b = ledger.add_customer("Ramesh Kumar"); ledger.add_entry(b["id"], "udhaar", 90)
+    return a, b
+
+
+@pytest.mark.shared_names
+def test_nickname_split_by_speech_to_text_is_joined_again():
+    # Speech-to-text writes "दूधवाले" as "दूध वाले": that must not become a customer called "वाले"
+    out = say("रमेश दूध वाले को 50 का उधार", sid="split")
+    assert out["draft"]["name"] == "Ramesh doodhwala" and not out["draft"].get("new_customer")
+    assert parser.join_wala("नब्बे वाले") == "नब्बे वाले"  # "the one owing 90" stays apart
+
+
+def test_same_full_name_is_told_apart_by_what_they_owe():
+    a, b = _twins()
+    out = say("Ramesh Kumar ko 100 udhaar", sid="tw1")
+    assert out["awaiting"] == "which_customer" and "400" in out["reply"] and "90" in out["reply"]
+    assert [o["label"] for o in out["options"]][1].endswith("90 रुपये")
+    out = say("नब्बे वाले", sid="tw1")
+    assert out["draft"]["customer_id"] == b["id"]
+
+
+@pytest.mark.parametrize("answer,which", [("pehla", 0), ("dusra", 1)])
+def test_same_full_name_buttons_answer_by_position(answer, which):
+    twins = _twins()
+    say("Ramesh Kumar ko 100 udhaar", sid="tw2")
+    assert say(answer, sid="tw2")["draft"]["customer_id"] == twins[which]["id"]
+
+
+def test_balance_question_reads_both_customers_with_the_same_name():
+    _twins()
+    out = say("Ramesh Kumar ka kitna baaki hai", sid="tw3")
+    assert "2 Ramesh Kumar" in out["reply"] and "400" in out["reply"] and "90" in out["reply"]
+
+
+def test_naya_grahak_adds_a_second_person_with_a_taken_name():
+    before = len(ledger.customers_with_balance())
+    out = say("naya grahak Sunita ko 100 udhaar", sid="nn")
+    assert out["draft"]["new_customer"] and out["draft"]["name"] == "Sunita" and out["awaiting"] == "confirm"
+    assert say("haan", sid="nn").get("saved")
+    assert len(ledger.customers_with_balance()) == before + 1
+    out = say("Sunita ko 50 udhaar", sid="nn2")
+    assert out["awaiting"] == "which_customer" and len(out["options"]) == 2

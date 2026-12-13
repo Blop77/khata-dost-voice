@@ -679,8 +679,25 @@ def resolve_corrections(text: str) -> tuple[str, bool]:
     return ", ".join(" ".join(r) for r in kept if r), True
 
 
+WALA = re.compile(r"(\S+)\s+(वाले|वाला|वाली|wale|wala|wali|vale|vala|vali)(?=[\s,।.?!]|$)", re.IGNORECASE)
+NEW_CUSTOMER = re.compile(r"(?:^|\s)(?:naya|naye|nayi|नया|नए|नई|new)\s+(?:grahak|grahaak|ग्राहक|customer)"
+                          r"(?:\s+(?:hai|है))?\s*[,।]?", re.IGNORECASE)
+
+
+def join_wala(text: str) -> str:
+    """Speech-to-text often splits nicknames: "दूध वाले" -> "दूधवाले", so it isn't read as a customer called "वाले".
+    A number before it stays apart ("नब्बे वाले" = the one owing 90)."""
+    return WALA.sub(lambda m: m.group(0) if _word_value(m.group(1).lower()) is not None or
+                    re.fullmatch(r"[\d.,₹]+", m.group(1)) else m.group(1) + m.group(2), text)
+
+
 def understand(text: str, has_draft: bool = False, today: date | None = None) -> dict:
     """Best-effort parse of one utterance into an intent plus fields. Never raises."""
+    text = join_wala(text)
+    # "naya grahak Sunita Kumari ko 100 udhaar": a second person whose name is already in the khata
+    force_new = bool(NEW_CUSTOMER.search(text))
+    if force_new:
+        text = NEW_CUSTOMER.sub(" ", text).strip(" ,")
     original = text
     if not has_draft:
         text, corrected = resolve_corrections(text)
@@ -736,7 +753,7 @@ def understand(text: str, has_draft: bool = False, today: date | None = None) ->
         intent = "unclear"
     return {"intent": intent, "customer_name": name, "entry_type": etype, "amount_rupees": amount,
             "items": items, "item_fixes": fixes, "due_date": due, **({"lines": lines} if lines else {}),
-            **({"self_corrected": True} if corrected else {})}
+            **({"self_corrected": True} if corrected else {}), **({"force_new": True} if force_new and name else {})}
 
 
 def script_language(text: str) -> str:

@@ -1,6 +1,7 @@
 // Khata Dost, "Say Khata": a black stage with one glowing mark. Say "Khata" (or tap the mark) and speak the entry.
 // The page is static; it talks to the Khata Dost API (CORS is open). Every amount, name and total comes from the API.
 const $ = (id) => document.getElementById(id);
+const PICK = ["pehla", "dusra", "teesra"];  // the server picks an offered customer by position
 const qs = new URLSearchParams(location.search);
 // On Vercel (static) the page calls the hosted API; served by the Khata Dost server itself (docker compose), it
 // calls the same server. ?api=… overrides both.
@@ -740,7 +741,8 @@ function render(d) {
   const box = $("options");
   box.innerHTML = "";
   box.hidden = !(d.options && d.options.length && d.awaiting === "which_customer");
-  for (const o of d.options || []) { const b = el("button", "", o.name); b.onclick = () => sendText(o.name); box.append(b); }
+  // Two customers can share a full name: show what each owes, and answer by position ("pehla"), never by the name.
+  (d.options || []).forEach((o, i) => { const b = el("button", "", o.label || o.name); b.onclick = () => sendText(PICK[i] || o.name); box.append(b); });
   if (d.saved) {
     $("receipt").hidden = false;
     $("receiptText").textContent = d.saved.receipt;
