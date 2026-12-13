@@ -193,7 +193,11 @@
 <script>
   // Phones: the mic dock is pinned to the bottom of the screen. Lift it out of the talk card so the card's
   // entrance animation can't drag it along.
-  if (matchMedia("(max-width: 600px)").matches) document.body.appendChild(document.querySelector(".dock"));
+  (function () {
+    const dock = document.querySelector(".dock"), home = document.querySelector(".toggles"), phone = matchMedia("(max-width: 600px)");
+    const place = () => (phone.matches ? document.body.appendChild(dock) : home.before(dock));
+    place(); phone.addEventListener("change", place);
+  })();
   // Close the customer sheet with Escape, and keep the page from scrolling behind it.
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { const d = document.getElementById("detail"); if (!d.hidden) d.hidden = true; } });
   new MutationObserver(() => document.body.classList.toggle("sheet-open", !document.getElementById("detail").hidden))
