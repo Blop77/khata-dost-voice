@@ -177,7 +177,7 @@ function table(s, rows, colW, y, opts = {}) {
     "Consent log, 8 am to 7 pm rule, customer pages, owner key, rate limits.",
   ], { bSize: 10.5 });
   stat(s, 6.15, 2.5, 1.6, "~2.6 s", "speech end to spoken reply", K.gold);
-  stat(s, 7.9, 2.5, 1.6, "205", "automated tests, CI on every push", K.green);
+  stat(s, 7.9, 2.5, 1.6, "219", "automated tests, CI on every push", K.green);
   stat(s, 6.15, 3.75, 1.6, "5", "languages: Hindi, Hinglish, Marathi, Kannada, English", K.gold);
   stat(s, 7.9, 3.75, 1.6, "0 keys", "needed: docker compose up runs the core loop", K.green);
 }
@@ -188,12 +188,12 @@ function table(s, rows, colW, y, opts = {}) {
   head(s, "Fits the user", "Works the way owners already talk, Hinglish included");
   table(s, [
     ["Owner says", "Khata Dost answers"],
-    ["रमेश को ढाई सौ का उधार", "Ramesh, उधार 250 रुपये… लिख दूँ?"],
-    ["Rmesh ko 50 ka udhaar", "कौन से? Ramesh, Ramesh doodhwala"],
-    ["Mohan ko 2 packet chicks, 40 rupaye", "Confirms the new customer; shows “chicks → chips”"],
-    ["रमेशला अडीचशे उधार", "Ramesh, उधार 250 रुपये. लिहू का?  (Marathi)"],
-    ["ರಮೇಶ್‌ಗೆ ಇನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ ಸಾಲ", "Ramesh, ಸಾಲ 250 ರೂಪಾಯಿ. ಬರೆಯಲಾ?  (Kannada)"],
-    ["7200 ka udhaar", "7200 रुपये, यानी 7 2 0 0  (big amounts digit by digit)"],
+    ["सुनीता को ढाई सौ का उधार", "लिख दिया: Sunita, उधार 250 रुपये। ग़लत हो तो “ग़लत” बोलिए।"],
+    ["Ramesh ko 50 ka udhaar", "कौन से? Ramesh, Ramesh doodhwala  (two customers, one name)"],
+    ["Mohan ko 2 packet chicks, 40 rupaye udhaar", "Saves Mohan as a new customer, with “chicks → chips”"],
+    ["गणेशला अडीचशे उधार", "लिहिले: Ganesh, उधार 250 रुपये.  (Marathi)"],
+    ["ಗಣೇಶ್‌ಗೆ ಇನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ ಸಾಲ", "ಬರೆದೆ: Ganesh, ಸಾಲ 250 ರೂಪಾಯಿ.  (Kannada)"],
+    ["Vijay ko 7200 ka udhaar", "Vijay (नया ग्राहक), 7200 रुपये, यानी 7 2 0 0। लिख दूँ?"],
   ], [4.2, 4.8], 1.45, { fontSize: 12.5 });
   s.addText("Wake word “Khata”, then hands-free: after every question the mic opens again for 3 to 5 seconds.",
     { x: 0.5, y: 4.6, w: 9, h: 0.4, fontFace: BODY, fontSize: 12, color: K.text, margin: 0, isTextBox: true });
@@ -220,7 +220,7 @@ function table(s, rows, colW, y, opts = {}) {
   head(s, "Honest gaps", "What we don’t know yet, and how the launch answers it");
   card(s, 0.5, 1.5, 4.3, 3.5, "We don’t know yet", [
     "How much udhaar a shop carries and loses: no national data exists.",
-    "Accuracy in a loud shop with real owners: tested so far at a simulated counter, with 205 automated tests and a 42-command stress test of hard inputs.",
+    "Accuracy in a loud shop with real owners: tested so far at a simulated counter, with 219 automated tests, a 42-command stress test of hard inputs and a 90-question spoken check.",
     "Whether owners will pay, and how much.",
     "How Meta treats “account statement” templates from a kirana.",
   ], { bSize: 11, tColor: K.red });
@@ -234,7 +234,25 @@ function table(s, rows, colW, y, opts = {}) {
     { x: 5.0, y: 4.25, w: 4.5, h: 0.75, fontFace: BODY, fontSize: 10.5, color: K.muted, margin: 0, valign: "top", isTextBox: true });
 }
 
-// 10 · Close
+// 10 · What's new for the finale
+{
+  const s = base("Finale additions");
+  head(s, "New for the finale", "Faster at the counter, and still never silently wrong");
+  card(s, 0.5, 1.5, 4.4, 3.45, "Faster", [
+    "Small amounts save in one sentence; big or unusual ones still ask “लिख दूँ?”.",
+    "Say “galat” or “wrong” to undo the last entry.",
+    "Wake word “Khata” heard in any Indian script (खाता, ਖਾਤਾ, খাতা, ಖಾತೆ…).",
+    "“Sabko reminder bhejo” + “haan” opens WhatsApp notes for due customers.",
+  ], { bSize: 11.5, tColor: K.green });
+  card(s, 5.1, 1.5, 4.4, 3.45, "Never silently wrong", [
+    "Two customers, one name: it asks “which Ramesh?” before writing.",
+    "Several entries in one breath: each is read back and needs its own yes.",
+    "Items with their own prices: the total is added up by code, not guessed.",
+    "“Who has paid me?” lists who paid and whose khata is cleared.",
+  ], { bSize: 11.5, tColor: K.gold });
+}
+
+// 11 · Close
 {
   const s = base("");
   s.addText("बोलो, खाता लिखो।", { x: 0.5, y: 1.3, w: 9, h: 0.9, fontFace: BODY, fontSize: 40, bold: true, color: K.text, align: "center", margin: 0, isTextBox: true });
