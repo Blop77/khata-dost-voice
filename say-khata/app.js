@@ -309,6 +309,31 @@ function startBrowserRecognition({ auto }) {
   setStatus(auto ? autoLabel() : t("listening"));
 }
 
+// ---------- reminder notes by voice ----------
+// After the owner's spoken yes, open WhatsApp with each note typed in; the owner taps send there (WhatsApp never
+// lets a page send by itself). The first opens at once; if the browser blocks it, or for the rest, a button does.
+function sendQueue(list) {
+  const q = list.slice();
+  const bar = $("sendBar") || (() => { const b = el("div", "sendbar"); b.id = "sendBar"; document.body.append(b); return b; })();
+  const next = () => {
+    const r = q.shift();
+    if (!r) { bar.remove(); return; }
+    const w = window.open(waLink(r.phone, r.text), "_blank"); if (w) w.opener = null;
+    show();
+  };
+  const show = () => {
+    bar.innerHTML = "";
+    if (!q.length) { setTimeout(() => bar.remove(), 4000); return; }
+    const b = el("button", "", `WhatsApp → ${q[0].name} (${q.length})`);
+    b.onclick = next;
+    const x = el("button", "ghost", "✕"); x.onclick = () => bar.remove();
+    bar.append(b, x);
+  };
+  const w = window.open(waLink(q[0].phone, q[0].text), "_blank");
+  if (w) { w.opener = null; q.shift(); }   // blocked (no tap behind a voice yes): the button opens it instead
+  show();
+}
+
 // ---------- wake word: "Khata" ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 // Two ways to hear "Khata": the browser's own recognition ("sr", Chrome), or, where that's missing or can't reach
@@ -726,6 +751,7 @@ function render(d) {
   }
   if (d.view === "customer" && d.customer) showPerson(d.customer.id);
   if (d.view === "reminders" || d.view === "dues") { refreshLedger(); openPanel(); }
+  if (d.send && d.send.length) sendQueue(d.send);
   if (!d.awaiting) scheduleFade();
 }
 

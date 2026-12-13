@@ -95,6 +95,18 @@ T = {
              "en-IN": "{period}, {count} people paid you: {list}.{cleared}"},
     "paid_cleared": {"hi-IN": " {names} का खाता पूरा चुकता है।", "mr-IN": " {names} यांचे खाते पूर्ण चुकते झाले.",
                      "en-IN": " {names} fully cleared their khata."},
+    "send_ask": {"hi-IN": "{count} लोगों को याद का मैसेज भेजूँ? {names}।", "mr-IN": "{count} जणांना आठवणीचा मेसेज पाठवू का? {names}.",
+                 "en-IN": "Send a reminder note to {count} people? {names}."},
+    "send_go": {"hi-IN": "WhatsApp खोल रहा हूँ। {names} के मैसेज तैयार हैं, बस भेजें दबाइए।{skipped}",
+                "mr-IN": "WhatsApp उघडतो. {names} यांचे मेसेज तयार आहेत, फक्त पाठवा दाबा.{skipped}",
+                "en-IN": "Opening WhatsApp. The notes for {names} are ready, just tap send.{skipped}"},
+    "send_skipped": {"hi-IN": " {names} का नंबर या अनुमति नहीं है।", "mr-IN": " {names} यांचा नंबर किंवा परवानगी नाही.",
+                     "en-IN": " {names} have no phone number or consent."},
+    "send_none_ready": {"hi-IN": "{names} का नंबर या अनुमति नहीं है, इसलिए मैसेज नहीं भेज सकता। खाते में नंबर जोड़िए।",
+                        "mr-IN": "{names} यांचा नंबर किंवा परवानगी नाही, म्हणून मेसेज पाठवू शकत नाही.",
+                        "en-IN": "I can't send: {names} have no phone number or consent. Add it in their khata."},
+    "send_hours": {"hi-IN": "याद के मैसेज सुबह 8 से शाम 7 के बीच ही जाते हैं।", "mr-IN": "आठवणीचे मेसेज सकाळी 8 ते संध्याकाळी 7 मध्येच जातात.",
+                   "en-IN": "Reminder notes only go out between 8 am and 7 pm."},
     "paid_none": {"hi-IN": "{period} किसी ने पैसे नहीं दिए।", "mr-IN": "{period} कोणीही पैसे दिले नाहीत.",
                   "en-IN": "{period}, nobody has paid you yet."},
     "dues": {"hi-IN": "{count} लोगों के कुल {total} बाकी। {top}।", "mr-IN": "{count} जणांचे एकूण {total} बाकी. {top}.",
@@ -158,6 +170,11 @@ T = {
     "not_heard": {"hi-IN": "आवाज़ साफ़ नहीं आई, फिर से बोलिए।", "mr-IN": "आवाज स्पष्ट आला नाही, पुन्हा सांगा.",
                   "en-IN": "I couldn't hear that clearly, please say it again."},
 }
+T["send_ask"]["kn-IN"] = "{count} ಜನರಿಗೆ ನೆನಪಿನ ಮೆಸೇಜ್ ಕಳಿಸಲಾ? {names}."
+T["send_go"]["kn-IN"] = "WhatsApp ತೆರೆಯುತ್ತಿದ್ದೇನೆ. {names} ಅವರ ಮೆಸೇಜ್ ಸಿದ್ಧ, ಕಳಿಸು ಒತ್ತಿ.{skipped}"
+T["send_skipped"]["kn-IN"] = " {names} ಅವರ ನಂಬರ್ ಅಥವಾ ಅನುಮತಿ ಇಲ್ಲ."
+T["send_none_ready"]["kn-IN"] = "{names} ಅವರ ನಂಬರ್ ಅಥವಾ ಅನುಮತಿ ಇಲ್ಲ, ಮೆಸೇಜ್ ಕಳಿಸಲು ಆಗದು."
+T["send_hours"]["kn-IN"] = "ನೆನಪಿನ ಮೆಸೇಜ್ ಬೆಳಿಗ್ಗೆ 8 ರಿಂದ ಸಂಜೆ 7 ರೊಳಗೆ ಮಾತ್ರ."
 T["paid"]["kn-IN"] = "{period} {count} ಜನ ಹಣ ಕೊಟ್ಟಿದ್ದಾರೆ: {list}.{cleared}"
 T["paid_cleared"]["kn-IN"] = " {names} ಅವರ ಲೆಕ್ಕ ಪೂರ್ತಿ ಚುಕ್ತಾ."
 T["paid_none"]["kn-IN"] = "{period} ಯಾರೂ ಹಣ ಕೊಟ್ಟಿಲ್ಲ."
@@ -243,7 +260,7 @@ SCHEMA = {
     "type": "object",
     "properties": {
         "intent": {"type": "string", "enum": ["entry", "confirm", "cancel", "correct", "dues_query",
-                                              "customer_query", "summary_query", "paid_query", "undo", "reminders", "unclear"]},
+                                              "customer_query", "summary_query", "paid_query", "undo", "reminders", "send_reminders", "unclear"]},
         "period": {"type": ["string", "null"], "enum": ["today", "week", "month", "all", None],
                    "description": "For summary_query: the time window asked about"},
         "customer_name": {"type": ["string", "null"], "description": "Customer name exactly as spoken, e.g. Ramesh or रमेश"},
@@ -276,6 +293,8 @@ Intents:
 - summary_query: totals for a period, e.g. "How much money did I receive this month?", "aaj kitna jama hua",
   "is hafte kitna udhaar diya". Set period (today/week/month/all) and entry_type to what they ask about
   (jama = money received, udhaar = credit given, null = both).
+- send_reminders: the owner asks to SEND reminder notes to people who are due ("sabko reminder bhejo", "yaad dila do",
+  "send reminders"). reminders (below) only LISTS who is due.
 - undo: remove the last saved entry ("pichli entry hatao"). reminders: who to remind today ("aaj kisko yaad dilana hai").
 - unclear: anything else, or speech that makes no sense.
 
@@ -333,6 +352,8 @@ def merge(rules: dict, ai: dict | None) -> dict:
             out["customer_name"] = r_name  # the model kept a Marathi case ending: "रमेशला" / "Rameshla" is Ramesh
             break
     out["period"] = ai.get("period") or rules.get("period")
+    if rules["intent"] == "send_reminders" and ai["intent"] in ("reminders", "unclear", "entry", "dues_query"):
+        out["intent"] = "send_reminders"
     if rules["intent"] == "paid_query" and ai["intent"] != "confirm":
         out["intent"] = "paid_query"  # "who has paid me" must never read out who still owes
     if rules["intent"] == "summary_query" and ai["intent"] in ("unclear", "dues_query", "entry"):
@@ -619,7 +640,7 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
             sess["draft"].update(customer_id=opt["id"], name=opt["name"])
             sess["options"] = []
             return {**_next_question(sess), **meta}
-        if u["intent"] not in ("dues_query", "customer_query", "summary_query", "paid_query", "undo", "reminders", "cancel") and not u.get("amount_rupees"):
+        if u["intent"] not in ("dues_query", "customer_query", "summary_query", "paid_query", "undo", "reminders", "send_reminders", "cancel") and not u.get("amount_rupees"):
             names = ", ".join(o["name"] for o in sess["options"])
             return {**_reply(sess, say("which", lang, options=names)), **meta}
     if awaiting == "confirm_new_customer":
@@ -642,6 +663,17 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
         if any(u.get(k) for k in ("amount_rupees", "entry_type", "items", "due_date")) and not u.get("customer_name"):
             _apply(sess["draft"], u)  # keep the extra detail, but still need a yes on the new name
             return {**_ask_new_customer(sess), **meta}
+    if awaiting == "send_confirm":
+        sess["awaiting"] = None
+        if u["intent"] == "confirm" or parser.is_yes(text):
+            ready = [r for r in reminders() if r["phone"] and r["consent"]]
+            skipped = [r["name"] for r in reminders() if not (r["phone"] and r["consent"])]
+            if ready and reminder_window_open():
+                sk = say("send_skipped", lang, names=", ".join(skipped)) if skipped else ""
+                return {**_reply(sess, say("send_go", lang, names=", ".join(r["name"] for r in ready), skipped=sk)),
+                        **meta, "view": "reminders", "send": ready}
+            return {**_reply(sess, say("send_hours" if ready else "reminders_none", lang)), **meta}
+        return {**_reply(sess, say("cancelled", lang)), **meta}
     if awaiting == "undo_confirm":
         sess["awaiting"] = None
         if u["intent"] == "confirm" or parser.is_yes(text):
@@ -678,7 +710,7 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
             sess["awaiting"] = "amount_check"
             return {**_reply(sess, say("amount_check", lang, a=rupees(a, lang), b=rupees(b, lang))), **meta}
         return {**_next_question(sess), **meta}
-    if intent in ("dues_query", "customer_query", "summary_query", "paid_query", "undo", "reminders") and awaiting == "confirm":
+    if intent in ("dues_query", "customer_query", "summary_query", "paid_query", "undo", "reminders", "send_reminders") and awaiting == "confirm":
         sess["awaiting"] = None  # the read-back is stale now; it must be heard again before saving
     if intent == "dues_query":
         owing = [c for c in ledger.customers_with_balance() if c["balance"] > 0]
@@ -735,6 +767,19 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
         sess["awaiting"] = "undo_confirm"
         return {**_reply(sess, say("undo_confirm", lang, name=e["name"], amount=rupees(e["amount"], lang),
                                    type=TYPE[lang][e["type"]])), **meta}
+    if intent == "send_reminders":
+        rem = reminders()
+        if not rem:
+            return {**_reply(sess, say("reminders_none", lang)), **meta, "view": "reminders", "reminders": []}
+        ready = [r for r in rem if r["phone"] and r["consent"]]
+        if not ready:
+            return {**_reply(sess, say("send_none_ready", lang, names=", ".join(r["name"] for r in rem))), **meta,
+                    "view": "reminders", "reminders": rem}
+        if not reminder_window_open():
+            return {**_reply(sess, say("send_hours", lang)), **meta, "view": "reminders", "reminders": rem}
+        sess["awaiting"] = "send_confirm"   # messages go out in the owner's name: a spoken yes first
+        return {**_reply(sess, say("send_ask", lang, count=len(ready), names=", ".join(r["name"] for r in ready))),
+                **meta, "view": "reminders", "reminders": rem}
     if intent == "reminders":
         due = ledger.due_customers()
         if not due:

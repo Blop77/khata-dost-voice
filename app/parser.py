@@ -226,6 +226,8 @@ CUSTOMER_QUERY = ["ka hisaab", "का हिसाब", "kitna baaki", "कि�
 UNDO = ["undo", "pichli entry", "पिछली entry", "पिछली एंट्री", "last entry", "galat entry", "गलत एंट्री", "hatao",
         "हटाओ", "mita do", "मिटा दो", "delete", "ಹಿಂದಿನ ಎಂಟ್ರಿ", "ಕೊನೆಯ ಎಂಟ್ರಿ", "ಎಂಟ್ರಿ ತೆಗೆ", "ಎಂಟ್ರಿ ಅಳಿಸು",
         "hindina entry", "entry tegi", "entry alisu"]
+SEND = ["bhejo", "bhej do", "bhej de", "bhejna", "भेजो", "भेज दो", "भेज दे", "भेजना", "भेजिए", "send", "पाठव", "पाठवा",
+        "ಕಳಿಸು", "ಕಳಿಸಿ", "kalisu", "kalisi", "message kar", "मैसेज कर", "sabko", "सबको", "dila do", "दिला दो", "dilao", "दिलाओ"]
 REMIND = ["yaad dila", "याद दिला", "reminder", "रिमाइंडर", "message bhej", "मैसेज भेज", "sabko bhej", "सबको भेज", "remind",
           "ನೆನಪಿಸ", "nenapisu", "ನೆನಪು ಮಾಡ", "ರಿಮೈಂಡರ್"]
 
@@ -702,6 +704,8 @@ def understand(text: str, has_draft: bool = False, today: date | None = None) ->
         intent = "cancel"
     elif _has(text, UNDO):
         intent = "undo"
+    elif _has(text, REMIND) and _has(text, SEND):
+        intent = "send_reminders"
     elif _has(text, REMIND):
         intent = "reminders"
     elif _has(text, CUSTOMER_QUERY) and name and not amount:
