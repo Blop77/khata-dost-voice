@@ -21,6 +21,13 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 app = FastAPI(title="Khata Dost")
 
 
+# Any front end may call this API (e.g. a second UI built on Emergent). There are no cookies or logins to protect;
+# public endpoints are rate-limited and reset needs the PIN.
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
+
+
 @app.middleware("http")
 async def _revalidate_static(request: Request, call_next):
     # Browsers must re-check the UI files on each load, so nobody runs a stale mix of old and new scripts.

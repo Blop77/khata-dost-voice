@@ -822,3 +822,15 @@ def test_quick_save_reply_says_the_items(monkeypatch):
     assert out.get("quick") and "(chips 2 packet)" in out["reply"]
     out = say("Ganesh ko 100 rupaye udhaar", sid="qi3")                     # no items: nothing extra
     assert out.get("quick") and "(" not in out["reply"].split("ग़लत")[0]
+
+
+def test_other_front_ends_can_call_the_api():
+    # e.g. a second front end built on Emergent calls this same backend from its own domain
+    from fastapi.testclient import TestClient
+    from app import main
+    client = TestClient(main.app)
+    origin = "https://khata-dost.preview.emergentagent.com"
+    pre = client.options("/api/khata/turn", headers={"Origin": origin, "Access-Control-Request-Method": "POST"})
+    assert pre.status_code == 200 and pre.headers.get("access-control-allow-origin") in ("*", origin)
+    r = client.get("/api/khata/ledger", headers={"Origin": origin})
+    assert r.headers.get("access-control-allow-origin") in ("*", origin)
