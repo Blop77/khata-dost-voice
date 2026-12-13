@@ -68,7 +68,7 @@ const body = document.body;
 let baseStatus = "";
 function setStatus(s) { $("status").textContent = s || ""; }
 function idleStatus() {
-  const s = !SR ? t("tapTri") : wake.sr ? t("sayKhata") : t("tapTri");
+  const s = !SR ? t("tapTri") : wake.sr ? t("sayKhata") : wake.lastError || t("tapTri");
   setStatus(s);
 }
 function getAC() {
@@ -274,27 +274,56 @@ function startBrowserRecognition({ auto }) {
 
 // ---------- wake word: "Khata" ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const WAKE_WORDS = new Set(["khata", "khaata", "khatha", "khatta", "katha", "खाता", "खाते", "खता", "ಖಾತೆ", "ಖಾತಾ", "ಖಾತ"]);
-const LIKHO = new Set(["likho", "likh", "लिखो", "लिख", "ಬರೆ", "ಬರೆಯಿರಿ", "ಬರಿ"]);
-const wake = { sr: null, allowed: false, hit: false, timer: 0, startedAt: 0, delay: 300, stopping: false };
+const wake = { sr: null, allowed: false, hit: false, timer: 0, startedAt: 0, delay: 300, stopping: false, lastError: "" };
+// Speech recognisers spell "khata" many ways; accept the common ones in any script.
+const WAKE_WORDS = new Set(["खाता", "खाते", "खता", "खाटा", "काता", "कथा", "खत्ता", "खट्टा", "खटा", "कटा", "काटा",
+  "ಖಾತೆ", "ಖಾತಾ", "ಖಾತ", "ಕಾತೆ", "ಖಾತೇ", "cutter", "kata", "kaata", "khatta", "katha", "khata", "khaata"]);
+const WAKE_LATIN = /^k+h?a+t+h?a+[ah]?$/;            // khata, khaata, katha, khatha, kaataa…
+const LIKHO = new Set(["likho", "likh", "likhna", "लिखो", "लिख", "लिखना", "ಬರೆ", "ಬರೆಯಿರಿ", "ಬರಿ"]);
+const isWake = (w) => WAKE_WORDS.has(w) || WAKE_LATIN.test(w);
+// The wake word as the first or second word ("khata …", "ok khata likho, …").
 function matchWake(text) {
-  const words = text.toLowerCase().replace(/[.,!?।"'’“”:;-]/g, " ").trim().split(/\s+/).filter(Boolean);
-  if (!words.length || !WAKE_WORDS.has(words[0])) return null;
-  let n = 1;
-  if (words[1] && LIKHO.has(words[1])) n = 2;
+  const words = text.toLowerCase().replace(/[.,!?।॥"'’“”:;\-]/g, " ").trim().split(/\s+/).filter(Boolean);
+  const at = words.slice(0, 2).findIndex(isWake);
+  if (at < 0) return null;
+  let n = at + 1;
+  if (words[n] && LIKHO.has(words[n])) n += 1;
   return { rest: words.slice(n).join(" ") };
 }
+function matchResult(r) {             // check every alternative the recogniser offers
+  for (let k = 0; k < r.length; k++) { const m = matchWake(r[k].transcript); if (m) return m; }
+  return null;
+}
+// While listening for "Khata", show faintly what the browser hears, so it's clear it is working.
+let heardTimer = 0;
+function showWakeHeard(text) {
+  if (rec || state.busy || speakingNow) return;
+  $("heard").textContent = "👂 " + text;
+  $("talk").classList.remove("faded");
+  clearTimeout(heardTimer);
+  heardTimer = setTimeout(() => { if ($("heard").textContent.startsWith("👂")) $("heard").textContent = ""; }, 2500);
+}
+const WAKE_ERR = {
+  hi: { "not-allowed": "माइक की इजाज़त नहीं मिली। ब्राउज़र में माइक allow करें।", "service-not-allowed": "इस ब्राउज़र में आवाज़ पहचान बंद है। Chrome खोलें या त्रिकोण दबाएँ।",
+        network: "आवाज़ पहचान सर्वर नहीं मिला। Chrome खोलें या त्रिकोण दबाएँ।", "audio-capture": "माइक नहीं मिला।" },
+  en: { "not-allowed": "Microphone blocked. Allow the mic for this site.", "service-not-allowed": "Speech recognition is off in this browser. Use Chrome, or tap the triangle.",
+        network: "Can't reach the browser's speech service. Use Chrome, or tap the triangle.", "audio-capture": "No microphone found." },
+  kn: { "not-allowed": "ಮೈಕ್ ಅನುಮತಿ ಸಿಗಲಿಲ್ಲ. ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಮೈಕ್ allow ಮಾಡಿ.", "service-not-allowed": "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಇಲ್ಲ. Chrome ತೆರೆಯಿರಿ ಅಥವಾ ತ್ರಿಕೋನ ಒತ್ತಿ.",
+        network: "ಧ್ವನಿ ಗುರುತಿಸುವ ಸರ್ವರ್ ಸಿಗಲಿಲ್ಲ. Chrome ತೆರೆಯಿರಿ ಅಥವಾ ತ್ರಿಕೋನ ಒತ್ತಿ.", "audio-capture": "ಮೈಕ್ ಸಿಗಲಿಲ್ಲ." },
+};
 function armWake() {
   if (!SR || !$("wake").checked || !wake.allowed || document.hidden || rec || state.busy || speakingNow || wake.sr) return;
   const sr = new SR();
   sr.continuous = true;
   sr.interimResults = true;
+  sr.maxAlternatives = 3;
   sr.lang = UI_CODE[I.lang] || "hi-IN";
   wake.stopping = false;
   wake.hit = false;
   sr.onresult = (e) => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      const r = e.results[i], m = matchWake(r[0].transcript);
+      const r = e.results[i], m = matchResult(r);
+      if (!wake.hit) showWakeHeard(r[0].transcript);
       if (!m) continue;
       if (!wake.hit) {          // heard it: light up now, decide when the phrase ends
         wake.hit = true;
@@ -306,7 +335,10 @@ function armWake() {
     }
   };
   sr.onerror = (e) => {
-    if (e.error === "not-allowed" || e.error === "service-not-allowed") { wake.allowed = false; showArm(true); }
+    const msg = (WAKE_ERR[I.lang] || WAKE_ERR.en)[e.error];
+    if (msg) { wake.lastError = msg; setStatus(msg); }
+    // A blocked mic or a browser without the speech service: stop retrying; the triangle still works.
+    if (["not-allowed", "service-not-allowed", "network", "audio-capture"].includes(e.error)) { wake.allowed = false; showArm(e.error === "not-allowed"); }
   };
   sr.onend = () => {
     if (wake.sr !== sr) return;
@@ -319,7 +351,8 @@ function armWake() {
     setTimeout(armWake, wake.delay);
     if (!rec && !state.busy && !speakingNow) idleStatus();
   };
-  try { sr.start(); } catch (e) { return; }
+  try { sr.start(); } catch (e) { setStatus(String(e.message || e)); return; }
+  wake.lastError = "";
   wake.sr = sr;
   wake.startedAt = performance.now();
   body.classList.add("armed");
