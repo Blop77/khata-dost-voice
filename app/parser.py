@@ -217,6 +217,8 @@ YES = ["haan", "han", "ha", "haa", "हाँ", "हां", "हा", "ok", "ok
        "ಹೌದು", "houdu", "haudu", "ಸರಿ", "sari", "ಹಾ", "ಹಾಂ", "ಹೂಂ", "ಓಕೆ", "ಬರೆ", "ಬರೀರಿ", "ಬರಿ", "bari", "ಆಯ್ತು", "aaytu"]
 NO = ["nahi", "nahin", "नहीं", "नही", "na", "ना", "no", "galat", "गलत", "mat", "मत", "cancel", "रहने दो", "rehne do", "nako", "नको",
       "ಇಲ್ಲ", "illa", "ಬೇಡ", "ಬೇಡಾ", "beda", "ग़लत", "wrong", "ತಪ್ಪು", "tappu", "चूक"]
+# Words that say "that entry was wrong" (not just "no"): a late one offers to remove the last entry.
+WRONG = ["galat", "गलत", "ग़लत", "wrong", "mistake", "chuk", "चूक", "ತಪ್ಪು", "tappu", "galti", "गलती", "ग़लती"]
 DUES = ["kis kis", "किस किस", "किस-किस", "kiska kiska", "sabka hisaab", "सबका हिसाब", "kaun kaun", "कौन कौन",
         "list", "लिस्ट", "baaki hai", "बाकी है", "बाकी हैं", "who owes", "dues", "kitne log",
         "ಯಾರ್ಯಾರು", "yaaryaaru", "ಯಾರು ಯಾರು", "ಬಾಕಿ ಇದ್ದಾರೆ", "ಬಾಕಿ ಇದೆ", "baaki iddare", "ಯಾರು ಎಷ್ಟು"]

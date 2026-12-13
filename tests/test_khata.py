@@ -127,6 +127,16 @@ def test_two_customers_with_the_same_name_are_told_apart():
     assert r["draft"]["customer_id"] == twin["id"]
 
 
+def test_a_bare_known_name_starts_that_customers_entry():
+    r = say("Ganesh")
+    assert r["awaiting"] == "amount" and r["draft"]["name"] == "Ganesh"
+    assert say("udhaar", "300")["draft"]["amount"] == 300
+
+
+def test_a_bare_unknown_word_is_not_a_new_customer():
+    assert say("hello")["awaiting"] is None and not (say("Mohan").get("draft") or {}).get("name")
+
+
 def test_new_customer_keeps_amount_and_spells_big_amounts():
     r = say("Vijay ko udhaar")
     assert r["awaiting"] == "amount" and r["draft"]["new_customer"]   # unknown name: new customer, no question
@@ -1007,3 +1017,40 @@ def test_home_is_say_khata_and_classic_stays():
     assert "Say Khata" in c.get("/say/app.js").text
     assert c.get("/classic").status_code == 200 and "khata.js" in c.get("/classic").text
     assert c.get("/c.html").status_code == 200
+
+
+def test_priced_item_list_total_comes_from_the_prices_not_the_model(monkeypatch):
+    async def fake(sess, text):
+        rules = parser.understand(text, has_draft=bool(sess.get("draft")))
+        return rules, {"intent": "entry", "customer_name": "Sunita", "entry_type": "udhaar", "amount_rupees": 95,
+                       "items": None, "due_date": None, "period": None, "language": "hi-IN"}
+    monkeypatch.setattr(khata, "understand", fake)
+    out = say("Sunita ko aata 5 kilo saath rupaye, cheeni 2 kilo assi rupaye", sid="lines1")
+    assert out["awaiting"] != "amount_check" and out["draft"]["amount"] == 140
+
+
+def test_a_bare_name_starts_an_entry_even_if_the_model_reads_an_account_query(monkeypatch):
+    async def fake(sess, text):
+        rules = parser.understand(text, has_draft=bool(sess.get("draft")))
+        ai = {"intent": "customer_query", "customer_name": "Ganesh", "entry_type": None, "amount_rupees": None,
+              "items": None, "due_date": None, "period": None, "language": "hi-IN"}
+        return rules, (ai if text == "Ganesh" else None)
+    monkeypatch.setattr(khata, "understand", fake)
+    out = say("Ganesh", sid="bare1")
+    assert out["awaiting"] == "amount" and out["draft"]["name"] == "Ganesh"
+
+
+def test_a_plain_no_with_nothing_pending_does_not_offer_to_delete():
+    say("kis kis ka baaki hai", sid="plainno")
+    assert say("nahi", sid="plainno")["awaiting"] != "undo_confirm"
+    assert say("galat", sid="plainno")["awaiting"] == "undo_confirm"
+
+
+def test_entries_said_together_each_wait_for_their_own_yes(monkeypatch):
+    _ai_agrees(monkeypatch)  # quick save would otherwise save a routine entry at once
+    out = say("Ganesh ko 100 udhaar aur Sunita ko 200 udhaar", sid="two")
+    assert out["awaiting"] == "confirm" and not out.get("saved")
+    out = say("nahi", sid="two")  # cancelling the first must not save the next one on its own
+    assert out["awaiting"] == "confirm" and not out.get("saved") and out["draft"]["name"] == "Sunita"
+    say("nahi", sid="two")
+    assert ledger.balance(ledger.find_customers("Sunita")[0]["id"]) == 800

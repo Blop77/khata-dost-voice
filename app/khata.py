@@ -363,6 +363,8 @@ def merge(rules: dict, ai: dict | None) -> dict:
     if ai["intent"] == "cancel" and (rules["intent"] == "correct" or (rules["intent"] == "entry" and rules.get("amount_rupees"))):
         out["intent"] = "correct"  # "nahi nahi, Ganesh" / "I made a mistake, 400" change the draft; they don't cancel
     a, r = ai.get("amount_rupees"), rules.get("amount_rupees")
+    if rules.get("lines") and r:
+        a = r  # each item had its own price: the total is their sum, worked out by code, not the model's guess
     out["amount_rupees"] = a if a else r
     if a and r and a != r:
         out["amount_conflict"] = sorted({a, r})
@@ -503,6 +505,7 @@ def _confirm_reply(sess: dict) -> dict:
     d, lang = sess["draft"], sess["lang"]
     found = entry_checks(d, lang)
     if (sess.get("quick_candidate") and sess.get("quick", QUICK_DEFAULT) and not found
+            and not sess.get("queue") and not sess.get("from_queue")  # several entries in one breath: each one asks
             and (d.get("customer_id") or d.get("new_customer")) and d.get("amount") and d["amount"] < QUICK_MAX):
         return _save(sess, d.get("heard") or "", quick=True)
     text = " ".join([w for _, w in found] + [readback(d, lang)])
@@ -580,7 +583,11 @@ async def handle(sid: str, text: str, language_code: str | None = None) -> dict:
         sess.pop("queue", None)  # the owner moved on to something else
     out = await _handle(sid, text, language_code)
     if had_draft and not sess.get("draft") and sess.get("queue"):
-        nxt = await _handle(sid, sess["queue"].pop(0))
+        sess["from_queue"] = True
+        try:
+            nxt = await _handle(sid, sess["queue"].pop(0))
+        finally:
+            sess.pop("from_queue", None)
         out = {**nxt, "saved": nxt.get("saved") or out.get("saved"),
                "reply": f'{out["reply"]} {say("next_entry", sess["lang"] or lang)} {nxt["reply"]}'}
     return out
@@ -612,6 +619,15 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
                                     balance=rupees(max(ledger.balance(gone["customer_id"]), 0), lang_of(lang))), undone=gone)
     rules, ai = await understand(sess, text)
     u = merge(rules, ai)
+    if (rules["intent"] == "unclear" and u["intent"] in ("unclear", "customer_query", "entry")
+            and not rules.get("customer_name") and not sess.get("awaiting")):
+        # Just a name ("Ganesh", "Sunita ji"): if that customer exists, start their entry and ask what happened.
+        # (The model may read a bare name as "show Ganesh's account"; at the counter it's the start of an entry.)
+        words = [w for w in parser.raw_tokens(text) if w.lower() not in parser.HONORIFIC]
+        bare = " ".join(words).strip(" ,.?!")
+        if 0 < len(words) <= 3 and bare and any(
+                ledger.name_key(bare) in (c["name_key"], c["name_key"].split(" ")[0]) for c in ledger.find_customers(bare)):
+            u.update(intent="entry", customer_name=bare)
     # Short replies ("haan", "nahi, 400", "doodhwala") say little about language: keep the conversation's.
     if sess.get("locked_lang"):
         sess["lang"] = sess["locked_lang"]  # the owner picked a screen language: always answer in it
@@ -702,7 +718,7 @@ async def _handle(sid: str, text: str, language_code: str | None = None) -> dict
         return {**_next_question(sess), **meta}
 
     intent = u["intent"]
-    if intent in ("cancel", "unclear") and not sess.get("draft") and parser.is_no(text) \
+    if intent in ("cancel", "unclear") and not sess.get("draft") and parser._has(text, parser.WRONG) \
             and not parser.parse_amount(text) and parser.parse_name(text) is None:
         intent = "undo"  # a late "galat" / "wrong": offer to remove the last entry (it still asks before removing)
     if intent == "multiple":
