@@ -119,6 +119,26 @@ def _limit(request: Request, bucket: str, per_minute: int) -> None:
     q.append(now)
 
 
+@app.post("/api/stt")
+async def stt_only(request: Request, audio: UploadFile = File(...), ui_lang: str | None = Form(None)):
+    """Speech to text only, for the "Khata" wake word in browsers without their own speech recognition.
+    The page sends short clips it heard and checks the words itself; nothing is saved here."""
+    _limit(request, "stt", 20)
+    data = await audio.read()
+    if len(data) < 1500:
+        return {"transcript": "", "language_code": None}
+    if len(data) > 400_000:  # a wake phrase is a few seconds; refuse long recordings
+        raise HTTPException(413, "clip too long")
+    try:
+        hint = "kn-IN" if ui_lang == "kn-IN" else "unknown"
+        return await speech.transcribe(data, audio.filename or "audio.webm", audio.content_type or "audio/webm", hint)
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        print(f"stt-only failed: {type(e).__name__}: {e}", flush=True)
+        return {"transcript": "", "language_code": None, "stt_error": True}
+
+
 @app.post("/api/khata/turn")
 async def khata_turn(
     request: Request,

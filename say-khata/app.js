@@ -68,7 +68,7 @@ const body = document.body;
 let baseStatus = "";
 function setStatus(s) { $("status").textContent = s || ""; }
 function idleStatus() {
-  const s = !SR ? t("tapTri") : wake.sr ? t("sayKhata") : wake.lastError || t("tapTri");
+  const s = wakeOn() ? t("sayKhata") : wake.lastError || t("tapTri");
   setStatus(s);
 }
 function getAC() {
@@ -274,7 +274,12 @@ function startBrowserRecognition({ auto }) {
 
 // ---------- wake word: "Khata" ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const wake = { sr: null, allowed: false, hit: false, timer: 0, startedAt: 0, delay: 300, stopping: false, lastError: "" };
+// Two ways to hear "Khata": the browser's own recognition ("sr", Chrome), or, where that's missing or can't reach
+// its service, our own: a voice detector on the mic sends each short phrase to the server's speech-to-text ("mic").
+const wake = { sr: null, mic: null, mode: SR ? "sr" : "mic", allowed: false, hit: false, timer: 0, startedAt: 0, delay: 300,
+               stopping: false, lastError: "" };
+const wakeOn = () => !!(wake.sr || wake.mic);
+const canWake = () => !!SR || !!config.speech;
 // Speech recognisers spell "khata" many ways; accept the common ones in any script.
 const WAKE_WORDS = new Set(["खाता", "खाते", "खता", "खाटा", "काता", "कथा", "खत्ता", "खट्टा", "खटा", "कटा", "काटा",
   "ಖಾತೆ", "ಖಾತಾ", "ಖಾತ", "ಕಾತೆ", "ಖಾತೇ", "cutter", "kata", "kaata", "khatta", "katha", "khata", "khaata"]);
@@ -312,7 +317,9 @@ const WAKE_ERR = {
         network: "ಧ್ವನಿ ಗುರುತಿಸುವ ಸರ್ವರ್ ಸಿಗಲಿಲ್ಲ. Chrome ತೆರೆಯಿರಿ ಅಥವಾ ತ್ರಿಕೋನ ಒತ್ತಿ.", "audio-capture": "ಮೈಕ್ ಸಿಗಲಿಲ್ಲ." },
 };
 function armWake() {
-  if (!SR || !$("wake").checked || !wake.allowed || document.hidden || rec || state.busy || speakingNow || wake.sr) return;
+  if (!$("wake").checked || !wake.allowed || document.hidden || rec || state.busy || speakingNow || wakeOn()) return;
+  if (wake.mode === "mic") return armMicWake();
+  if (!SR) return;
   const sr = new SR();
   sr.continuous = true;
   sr.interimResults = true;
@@ -337,7 +344,11 @@ function armWake() {
   sr.onerror = (e) => {
     const msg = (WAKE_ERR[I.lang] || WAKE_ERR.en)[e.error];
     if (msg) { wake.lastError = msg; setStatus(msg); }
-    // A blocked mic or a browser without the speech service: stop retrying; the triangle still works.
+    // No speech service in this browser: switch to our own listener (server speech-to-text).
+    if (["service-not-allowed", "network", "language-not-supported"].includes(e.error) && config.speech) {
+      wake.mode = "mic"; wake.lastError = ""; setStatus(""); return;
+    }
+    // A blocked or missing mic: stop retrying; the triangle still works.
     if (["not-allowed", "service-not-allowed", "network", "audio-capture"].includes(e.error)) { wake.allowed = false; showArm(e.error === "not-allowed"); }
   };
   sr.onend = () => {
@@ -345,6 +356,7 @@ function armWake() {
     wake.sr = null;
     body.classList.remove("armed");
     if (wake.stopping || !wake.allowed) return;
+    if (wake.mode === "mic") { setTimeout(armWake, 200); return; }
     // The browser ends recognition now and then: start again, backing off if it keeps ending at once.
     const lasted = performance.now() - wake.startedAt;
     wake.delay = lasted < 1500 ? Math.min(wake.delay * 2, 10000) : 300;
@@ -360,6 +372,7 @@ function armWake() {
 }
 function disarmWake() {
   clearTimeout(wake.timer);
+  stopMicWake();
   if (!wake.sr) return;
   const sr = wake.sr;
   wake.stopping = true;
@@ -367,6 +380,91 @@ function disarmWake() {
   try { sr.abort(); } catch (e) { /* ignore */ }
   body.classList.remove("armed");
 }
+// ---- our own wake listener: voice detector + server speech-to-text ----
+const MIC_FRAME = 2048;
+async function armMicWake() {
+  if (!config.speech || wake.micPending) return;
+  const ac = getAC();
+  if (!ac) return;
+  let stream;
+  wake.micPending = true;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { wake.allowed = false; wake.lastError = (WAKE_ERR[I.lang] || WAKE_ERR.en)["not-allowed"]; setStatus(wake.lastError); showArm(true); return; }
+  finally { wake.micPending = false; }
+  // Something else started while we waited for the mic: give it back.
+  if (wake.mic || rec || state.busy || speakingNow || !wake.allowed || !$("wake").checked) { stream.getTracks().forEach((x) => x.stop()); return; }
+  const src = ac.createMediaStreamSource(stream);
+  const proc = ac.createScriptProcessor(MIC_FRAME, 1, 1);
+  const mute = ac.createGain(); mute.gain.value = 0;     // the processor must reach the output to run; keep it silent
+  src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
+  const rate = ac.sampleRate, frameMs = (MIC_FRAME / rate) * 1000;
+  const m = { stream, src, proc, mute, pre: [], clip: null, quiet: 0, loudMs: 0, noise: 0.008, started: performance.now(), inflight: false };
+  wake.mic = m;
+  proc.onaudioprocess = (ev) => {
+    if (wake.mic !== m) return;
+    const x = ev.inputBuffer.getChannelData(0);
+    let sum = 0; for (let i = 0; i < x.length; i++) sum += x[i] * x[i];
+    const rms = Math.sqrt(sum / x.length);
+    const frame = new Float32Array(x);
+    const loud = rms > Math.max(0.012, m.noise * 3);
+    if (!m.clip) {
+      if (!loud) m.noise = m.noise * 0.95 + rms * 0.05;           // learn the shop's background level
+      m.pre.push(frame); if (m.pre.length > 6) m.pre.shift();     // ~250 ms kept from before the voice starts
+      if (loud && performance.now() - m.started > 500) { m.clip = [...m.pre]; m.pre = []; m.quiet = 0; m.loudMs = 0; }
+      return;
+    }
+    m.clip.push(frame);
+    if (loud) { m.quiet = 0; m.loudMs += frameMs; } else m.quiet += frameMs;
+    const lenMs = m.clip.length * frameMs;
+    if (m.quiet > 650 || lenMs > 6000) {                          // the phrase ended (or ran long)
+      const clip = m.clip; m.clip = null;
+      if (m.loudMs >= 200 && !m.inflight) checkClip(m, clip, rate);
+    }
+  };
+  wake.lastError = "";
+  body.classList.add("armed");
+  if (!rec && !state.busy && !speakingNow) idleStatus();
+}
+function stopMicWake() {
+  const m = wake.mic;
+  if (!m) return;
+  wake.mic = null;
+  try { m.proc.onaudioprocess = null; m.src.disconnect(); m.proc.disconnect(); m.mute.disconnect(); } catch (e) { /* ignore */ }
+  m.stream.getTracks().forEach((x) => x.stop());
+  body.classList.remove("armed");
+}
+// 16 kHz mono WAV from the captured frames.
+function toWav(frames, rate) {
+  const n = frames.reduce((a, f) => a + f.length, 0), ratio = rate / 16000, out = Math.floor(n / ratio);
+  const buf = new ArrayBuffer(44 + out * 2), v = new DataView(buf);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + out * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, "data"); v.setUint32(40, out * 2, true);
+  const all = new Float32Array(n); let o = 0; for (const f of frames) { all.set(f, o); o += f.length; }
+  for (let i = 0; i < out; i++) {
+    const a = Math.floor(i * ratio), b = Math.min(n, Math.floor((i + 1) * ratio));
+    let s = 0; for (let j = a; j < b; j++) s += all[j]; s /= Math.max(1, b - a);
+    v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 0x7fff, true);
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+async function checkClip(m, frames, rate) {
+  m.inflight = true;
+  try {
+    const f = new FormData();
+    f.append("audio", toWav(frames, rate), "wake.wav");
+    f.append("ui_lang", UI_CODE[I.lang] || "hi-IN");
+    const res = await fetch(`${API}/api/stt`, { method: "POST", body: f });
+    if (!res.ok) return;
+    const { transcript } = await res.json();
+    if (!transcript || wake.mic !== m) return;
+    showWakeHeard(transcript);
+    const hit = matchWake(transcript);
+    if (hit) { wake.hit = true; bloom(); fireWake(hit.rest); }
+  } catch (e) { /* offline: keep listening */ } finally { m.inflight = false; }
+}
+
 function fireWake(rest) {
   if (!wake.hit) return;
   wake.hit = false;
@@ -736,7 +834,7 @@ $("mark").onclick = (e) => {
   e.stopPropagation();
   getAC();
   clearNudge();
-  wake.allowed = !!SR;
+  wake.allowed = canWake();
   showArm(false);
   closeSheets();
   rec ? stopRecording() : startRecording();
@@ -792,19 +890,19 @@ function renderModes() {
 (async function init() {
   applyText();
   setMode("idle");
-  if (!SR) { $("wakeRow").hidden = true; }
   if (desktop()) openPanel();
   try { config = await (await fetch(`${API}/api/config`)).json(); } catch (e) { setStatus(t("offline")); body.classList.add("err"); }
+  if (!canWake()) { $("wakeRow").hidden = true; }
   renderModes();
   refreshLedger();
   idleStatus();
-  if (SR && $("wake").checked) {
+  if (canWake() && $("wake").checked) {
     // Mic already allowed and armed before: listen straight away. Otherwise one tap starts it (browsers need it).
     let granted = false;
     try { granted = (await navigator.permissions.query({ name: "microphone" })).state === "granted"; } catch (e) { /* Safari */ }
     let armedBefore = false;
     try { armedBefore = localStorage.getItem("khata-armed") === "1"; } catch (e) { /* ignore */ }
     if (granted && armedBefore) { wake.allowed = true; armWake(); }
-    if (!wake.sr) showArm(true);
+    if (!wakeOn()) showArm(true);
   }
 })();
