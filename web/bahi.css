@@ -101,12 +101,9 @@ h2 { font-family: var(--display); font-size: 22px; margin: 0 0 6px; font-weight:
 .how dd { margin: 0; overflow-wrap: anywhere; font-weight: 500; }
 .how dd.ok { color: var(--green); } .how dd.warn { color: var(--warn); } .how dd.faint { color: var(--faint); }
 
-/* entry card: a parchi (receipt slip) with a torn bottom edge */
-.draft { position: relative; margin-top: 18px; padding: 16px 18px 26px; border: var(--line); border-bottom: none; border-radius: 16px 16px 0 0;
-         background: #fff; box-shadow: var(--shadow); }
-.draft::after { content: ""; position: absolute; left: -2px; right: -2px; bottom: -10px; height: 12px;
-  background: linear-gradient(-45deg, transparent 6px, #fff 6px) 0 0 / 12px 12px repeat-x, linear-gradient(45deg, transparent 6px, #fff 6px) 0 0 / 12px 12px repeat-x; }
-.draft.udhaar { background: #fff; } .draft.jama { background: #fff; }
+/* entry card: a parchi (receipt slip) with a punched top edge */
+.draft { position: relative; margin-top: 18px; padding: 20px 18px 18px; border: var(--line); border-radius: 16px; box-shadow: var(--shadow);
+         background: radial-gradient(circle at 9px -2px, var(--paper-2) 5px, var(--ink) 5.5px 6.5px, transparent 7px) 0 0 / 18px 12px repeat-x, #fff; }
 .draft-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .draft-name { font-family: var(--display); font-size: 22px; font-weight: 800; }
 .badge { font-weight: 700; padding: 2px 12px; border-radius: 999px; font-size: 13.5px; border: var(--line); background: var(--paper-3); }

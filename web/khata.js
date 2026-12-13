@@ -308,6 +308,7 @@ function render(d) {
     box.append(b);
   }
 
+  if (d.undone) $("receipt").hidden = true; // the receipt was for the entry that was just removed
   if (d.saved) {
     $("receipt").hidden = false;
     $("receiptText").textContent = d.saved.receipt;
