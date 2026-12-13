@@ -618,3 +618,13 @@ def test_tamil_joining_vowel_still_finds_the_customer():
     assert [c["name"] for c in ledger.find_customers("ரமேஷு")] == ["Ramesh"]
     ramu = ledger.add_customer("Ramu")
     assert [c["name"] for c in ledger.find_customers("ராமு")] == ["Ramu"]  # a real name ending in "u" still wins
+
+
+def test_tamil_name_with_joining_vowel_goes_straight_to_ramesh(monkeypatch):
+    async def fake(sess, t):
+        ai = {"intent": "entry", "customer_name": "ரமேஷு", "entry_type": "udhaar", "amount_rupees": 200,
+              "items": None, "due_date": None, "period": None, "language": "ta-IN"}
+        return parser.understand(t), ai
+    monkeypatch.setattr(khata, "understand", fake)
+    out = asyncio.run(khata.handle("ta-live", "ரமேஷுக்கு 200 ரூபாய் கடன்.", "ta-IN"))
+    assert out["draft"]["name"] == "Ramesh" and out["awaiting"] == "confirm" and "credit" in out["reply"]

@@ -314,7 +314,11 @@ def _resolve_customer(sess: dict) -> dict | None:
     if draft.get("customer_id") or draft.get("new_customer"):
         return None
     matches = ledger.find_customers(draft["name"])
-    if len(matches) == 1 and ledger.name_key(matches[0]["name"]).split(" ")[0] != ledger.name_key(draft["name"]).split(" ")[0]:
+    spoken = draft["name"].strip()
+    said = {ledger.name_key(spoken).split(" ")[0]}
+    if spoken.endswith(("ு", "ు", "ു")):  # Tamil/Telugu/Malayalam joining "u": "ரமேஷு" is still Ramesh
+        said.add(ledger.name_key(spoken[:-1]).split(" ")[0])
+    if len(matches) == 1 and ledger.name_key(matches[0]["name"]).split(" ")[0] not in said:
         # "Sunil" sounds like "Sunita": never move money to a different person silently
         sess["awaiting"] = "which_customer"
         sess["options"] = [{"id": matches[0]["id"], "name": matches[0]["name"]}, {"id": None, "name": draft["name"], "new": True}]
