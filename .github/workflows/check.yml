@@ -24,8 +24,10 @@ jobs:
       - run: docker compose up --build -d
       - name: Main screen loads
         run: |
-          for i in $(seq 1 30); do curl -fsS http://localhost:8000/ >/dev/null && break; sleep 2; done
-          curl -fsS http://localhost:8000/ | grep -q "Khata Dost"
+          for i in $(seq 1 30); do curl -fsSL http://localhost:8000/ >/dev/null && break; sleep 2; done
+          curl -fsSL http://localhost:8000/ | grep -q "Khata Dost"
+          curl -fsS http://localhost:8000/say/app.js | grep -q "Say Khata"
+          curl -fsS http://localhost:8000/classic | grep -q "Khata Dost"
       - name: Keyless mode is reported, demo khata is seeded
         run: |
           curl -fsS http://localhost:8000/api/config | tee config.json

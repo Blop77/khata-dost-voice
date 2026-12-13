@@ -389,6 +389,18 @@ def strip_case(name: str | None) -> str | None:
     return bare
 
 
+def split_entries(text: str) -> list[str]:
+    """Splits "Ramesh ko 200 aur Sunita ko 100 jama" into one phrase per customer entry. A piece with no name or
+    no amount ("aata 5 kg") stays with the entry before it."""
+    out: list[str] = []
+    for p in re.split(r"\s(?:aur|और|ani|आणि|and|,)\s", text):
+        if out and (parse_amount(p) is None or parse_name(p) is None):
+            out[-1] += " " + p
+        else:
+            out.append(p)
+    return [p.strip() for p in out if p.strip()]
+
+
 def count_entries(text: str) -> int:
     """How many separate customer entries are in one sentence ("Ramesh ko 200 aur Sunita ko 100")."""
     parts = re.split(r"\s(?:aur|और|ani|आणि|and|,)\s", text)

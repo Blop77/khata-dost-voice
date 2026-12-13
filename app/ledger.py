@@ -353,18 +353,23 @@ def reset_demo() -> None:
     with db() as conn:
         conn.executescript("DELETE FROM shares; DELETE FROM entries; DELETE FROM customers;")
     today = clock.today()
+    # (type, amount, items, due date, written how many days ago): a believable past week, every due date after its entry.
     seed = [
-        ("Ramesh", "hi-IN", "919800000001", [("udhaar", 500, "chawal 5 kilo", (today - timedelta(days=1)).isoformat())]),
-        ("Sunita", "hi-IN", "919800000002", [("udhaar", 1200, "masala, tel", today.isoformat()),
-                                             ("jama", 400, None, None)]),
-        ("Ramesh doodhwala", "hi-IN", None, [("udhaar", 80, "biscuit", None)]),
-        ("Ganesh", "mr-IN", "919800000003", [("udhaar", 300, "poha, cheeni", (today + timedelta(days=3)).isoformat())]),
+        ("Ramesh", "hi-IN", "919800000001", [("udhaar", 500, "chawal 5 kilo", today - timedelta(days=1), 6)]),
+        ("Sunita", "hi-IN", "919800000002", [("udhaar", 1200, "masala, tel", today, 5),
+                                             ("jama", 400, None, None, 2)]),
+        ("Ramesh doodhwala", "hi-IN", None, [("udhaar", 80, "biscuit", None, 3)]),
+        ("Ganesh", "mr-IN", "919800000003", [("udhaar", 300, "poha, cheeni", today + timedelta(days=3), 1)]),
     ]
+    now = clock.now()
     for name, lang, phone, entries in seed:
         c = add_customer(name, lang, phone)
         update_customer(c["id"], reminder_consent=1 if phone else 0)
-        for t, amt, items, due in entries:
-            add_entry(c["id"], t, amt, items, due, heard="(demo data)")
-    # Date the sample entries a little earlier, so a fresh demo's own data never trips the "just written" check.
+        for t, amt, items, due, days_ago in entries:
+            e = add_entry(c["id"], t, amt, items, due.isoformat() if due else None, heard="(demo data)")
+            when = (now - timedelta(days=days_ago, hours=1)).isoformat(timespec="seconds")
+            with db() as conn:
+                conn.execute("UPDATE entries SET created_at=? WHERE id=?", (when, e["id"]))
+    # Customers "joined" a little before their first entry.
     with db() as conn:
-        conn.execute("UPDATE entries SET created_at=?", ((clock.now() - timedelta(hours=2)).isoformat(timespec="seconds"),))
+        conn.execute("UPDATE customers SET created_at=?", ((now - timedelta(days=8)).isoformat(timespec="seconds"),))

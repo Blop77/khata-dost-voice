@@ -1,4 +1,14 @@
 const $ = (id) => document.getElementById(id);
+// The shop owner's key, when this server asks for one (OWNER_KEY): opened once as ?key=…, then remembered on
+// this phone and taken out of the address bar so it isn't shared by accident. Customer pages never need it.
+const OWNER_KEY = (() => {
+  const q = new URLSearchParams(location.search);
+  let k = q.get("key");
+  try { if (k) localStorage.setItem("khata-key", k); else k = localStorage.getItem("khata-key"); } catch (e) { /* private mode */ }
+  if (q.has("key")) { q.delete("key"); window.history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); }
+  return k || "";
+})();
+const K = (u) => (OWNER_KEY ? u + (u.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(OWNER_KEY) : u);
 let config = null;
 let history = [];
 let recorder = null;
@@ -61,7 +71,7 @@ function browserSpeak(text, lang) {
 function speak(text, lang) {
   if (!config.speech) return browserSpeak(text, lang);
   // Streams MP3 from the server; playback starts as soon as the first chunk arrives.
-  const audio = new Audio(`/api/tts?${new URLSearchParams({ text, lang })}`);
+  const audio = new Audio(K(`/api/tts?${new URLSearchParams({ text, lang })}`));
   audio.play().catch(() => browserSpeak(text, lang));
 }
 
@@ -71,7 +81,7 @@ async function sendTurn(form) {
   $("mic").disabled = true;
   $("status").textContent = "Thinking…";
   try {
-    const res = await fetch("/api/turn", { method: "POST", body: form });
+    const res = await fetch(K("/api/turn"), { method: "POST", body: form });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || res.statusText);
     addMsg("user", data.transcript, data.language_code || undefined);

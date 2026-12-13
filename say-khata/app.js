@@ -2,7 +2,20 @@
 // The page is static; it talks to the Khata Dost API (CORS is open). Every amount, name and total comes from the API.
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
-const API = (qs.get("api") || "https://khata-dost.onrender.com").replace(/\/$/, "");
+// On Vercel (static) the page calls the hosted API; served by the Khata Dost server itself (docker compose), it
+// calls the same server. ?api=… overrides both.
+const HOSTED_API = "https://khata-dost.onrender.com";
+const API = (qs.get("api") || (/\.vercel\.app$/.test(location.hostname) || location.protocol === "file:" ? HOSTED_API : location.origin)).replace(/\/$/, "");
+// The shop owner's key, when this server asks for one (OWNER_KEY): opened once as ?key=…, then remembered on
+// this phone and taken out of the address bar so it isn't shared by accident. Customer pages never need it.
+const OWNER_KEY = (() => {
+  const q = new URLSearchParams(location.search);
+  let k = q.get("key");
+  try { if (k) localStorage.setItem("khata-key", k); else k = localStorage.getItem("khata-key"); } catch (e) { /* private mode */ }
+  if (q.has("key")) { q.delete("key"); window.history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); }
+  return k || "";
+})();
+const K = (u) => (OWNER_KEY ? u + (u.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(OWNER_KEY) : u);
 const newId = () => (crypto.randomUUID && crypto.randomUUID()) || String(Date.now() + Math.random());
 let SESSION_ID = newId();
 const UI_CODE = { hi: "hi-IN", en: "en-IN", kn: "kn-IN" };
@@ -22,19 +35,22 @@ const X = {
         net: "जमा − उधार", secSaved: "लिखी एंट्री", secDue: "आज की याद", secCustomers: "ग्राहक", secHow: "कैसे समझा", secType: "लिखकर भेजें",
         secSettings: "सेटिंग", wakeLabel: "\"खाता\" बोलते ही सुनना शुरू", chimeLabel: "सेव होने पर हल्की घंटी",
         privacy: "\"खाता\" सिर्फ़ तब सुनता है जब ये पेज खुला हो। आपके \"हाँ\" के बिना कुछ सेव नहीं होता।", entriesN: "{n} एंट्री", noneYet: "आज अभी कुछ नहीं लिखा।",
-        heardNothing: "कुछ नहीं सुना। फिर से बोलें।" },
+        heardNothing: "कुछ नहीं सुना। फिर से बोलें।",
+        needKey: "ये दुकान का खाता है। दुकान वाले का अपना लिंक खोलिए।", noMicType: "माइक नहीं मिला। नीचे लिखकर भेजिए।" },
   en: { headline: "Bolo.\nKhata likho.", sayKhata: "Say \"Khata\" to start", tapTri: "Tap the triangle", speaking: "Speaking…", savedS: "Saved ✓",
         undoneS: "Removed", arm: "Start listening for \"Khata\"", hint: "Tap anywhere to see your khata ↑", secToday: "Today", udhaarW: "Credit", jamaW: "Paid",
         net: "Net", secSaved: "Saved", secDue: "Due today", secCustomers: "Customers", secHow: "How it decided", secType: "Type",
         secSettings: "Settings", wakeLabel: "Start listening when I say \"Khata\"", chimeLabel: "Soft chime when saved",
         privacy: "Listens for \"Khata\" only while this page is open. Nothing is saved until you say yes.", entriesN: "{n} entries", noneYet: "Nothing written today yet.",
-        heardNothing: "Didn't hear anything. Please speak again." },
+        heardNothing: "Didn't hear anything. Please speak again.",
+        needKey: "This khata belongs to a shop. Open the shop owner's own link.", noMicType: "No mic here. Type the entry below." },
   kn: { headline: "ಹೇಳಿ.\nಖಾತೆ ಬರೆಯಿರಿ.", sayKhata: "\"ಖಾತೆ\" ಅನ್ನಿ", tapTri: "ತ್ರಿಕೋನ ಒತ್ತಿ", speaking: "ಹೇಳುತ್ತಿದ್ದೇನೆ…", savedS: "ಬರೆದೆ ✓",
         undoneS: "ತೆಗೆದೆ", arm: "\"ಖಾತೆ\" ಕೇಳಲು ಶುರು ಮಾಡಿ", hint: "ಎಲ್ಲಾದರೂ ಒತ್ತಿ, ಖಾತೆ ನೋಡಿ ↑", secToday: "ಇಂದು", udhaarW: "ಸಾಲ", jamaW: "ಜಮಾ",
         net: "ಜಮಾ − ಸಾಲ", secSaved: "ಬರೆದ ಎಂಟ್ರಿ", secDue: "ಇವತ್ತಿನ ನೆನಪು", secCustomers: "ಗ್ರಾಹಕರು", secHow: "ಹೇಗೆ ಅರ್ಥವಾಯಿತು", secType: "ಬರೆದು ಕಳಿಸಿ",
         secSettings: "ಸೆಟ್ಟಿಂಗ್", wakeLabel: "\"ಖಾತೆ\" ಅಂದ ತಕ್ಷಣ ಕೇಳಲು ಶುರು", chimeLabel: "ಸೇವ್ ಆದಾಗ ಸಣ್ಣ ಘಂಟೆ",
         privacy: "ಈ ಪುಟ ತೆರೆದಿರುವಾಗ ಮಾತ್ರ \"ಖಾತೆ\" ಕೇಳುತ್ತದೆ. ನಿಮ್ಮ \"ಹೌದು\" ಇಲ್ಲದೆ ಏನೂ ಸೇವ್ ಆಗುವುದಿಲ್ಲ.", entriesN: "{n} ಎಂಟ್ರಿ", noneYet: "ಇಂದು ಇನ್ನೂ ಏನೂ ಬರೆದಿಲ್ಲ.",
-        heardNothing: "ಏನೂ ಕೇಳಿಸಲಿಲ್ಲ. ಮತ್ತೆ ಹೇಳಿ." },
+        heardNothing: "ಏನೂ ಕೇಳಿಸಲಿಲ್ಲ. ಮತ್ತೆ ಹೇಳಿ.",
+        needKey: "ಇದು ಅಂಗಡಿಯ ಖಾತೆ. ಅಂಗಡಿಯವರ ಸ್ವಂತ ಲಿಂಕ್ ತೆರೆಯಿರಿ.", noMicType: "ಮೈಕ್ ಸಿಗಲಿಲ್ಲ. ಕೆಳಗೆ ಬರೆದು ಕಳಿಸಿ." },
 };
 const t = (k, v) => {
   let s = (X[I.lang] && X[I.lang][k]) ?? I.t(k);
@@ -63,7 +79,7 @@ const rupees = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmtDate = (iso) => iso ? new Date(iso + "T00:00:00").toLocaleDateString(t("locale"), { weekday: "short", day: "numeric", month: "short" }) : "";
 const waLink = (phone, text) => `https://wa.me/${phone || ""}?text=${encodeURIComponent(text)}`;
-const ttsUrl = (text, lang) => `${API}/api/tts?${new URLSearchParams({ text, lang })}`;
+const ttsUrl = (text, lang) => K(`${API}/api/tts?${new URLSearchParams({ text, lang })}`);
 const body = document.body;
 let baseStatus = "";
 function setStatus(s) { $("status").textContent = s || ""; }
@@ -212,7 +228,7 @@ async function startRecording({ auto = false } = {}) {
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-  } catch (e) { setStatus(t("noMic")); body.classList.add("err"); settle(); return; }
+  } catch (e) { wake.allowed = false; offerTyping(); return; }
   const mr = new MediaRecorder(stream);
   const chunks = [];
   const ac = getAC() || new (window.AudioContext || window.webkitAudioContext)();
@@ -273,7 +289,7 @@ function stopRecording() {
 }
 // No Sarvam key on the server: Chrome's own recognition keeps it voice-first.
 function startBrowserRecognition({ auto }) {
-  if (!SR) { setStatus(t("noSR")); return; }
+  if (!SR) { offerTyping(); return; }
   const sr = new SR();
   sr.lang = UI_CODE[I.lang] || "hi-IN";
   sr.interimResults = false;
@@ -476,7 +492,7 @@ async function checkClip(m, frames, rate) {
     const f = new FormData();
     f.append("audio", toWav(frames, rate), "wake.wav");
     f.append("ui_lang", UI_CODE[I.lang] || "hi-IN");
-    const res = await fetch(`${API}/api/stt`, { method: "POST", body: f });
+    const res = await fetch(K(`${API}/api/stt`), { method: "POST", body: f });
     if (!res.ok) return;
     const { transcript } = await res.json();
     if (!transcript || wake.mic !== m) return;
@@ -547,7 +563,7 @@ async function sendTurn(form) {
   form.append("quick", $("quick").checked ? "1" : "0");
   let data = null;
   try {
-    const res = await fetch(`${API}/api/khata/turn`, { method: "POST", body: form });
+    const res = await fetch(K(`${API}/api/khata/turn`), { method: "POST", body: form });
     try { data = await res.json(); } catch (_) { throw new Error(t("offline")); }
     if (!res.ok) throw new Error(data.detail || res.statusText);
   } catch (e) {
@@ -701,7 +717,7 @@ function render(d) {
 // ---------- the khata panel ----------
 async function refreshLedger(flashId) {
   let data;
-  try { data = await (await fetch(`${API}/api/khata/ledger`)).json(); } catch (e) { setStatus(t("offline")); return; }
+  try { data = await (await fetch(K(`${API}/api/khata/ledger`))).json(); } catch (e) { setStatus(t("offline")); return; }
   $("totalDue").textContent = rupees(data.total_due);
   $("windowNote").textContent = data.reminder_window_open ? t("windowOpen") : t("windowClosed");
   // today
@@ -772,7 +788,7 @@ async function refreshLedger(flashId) {
 
 async function showPerson(id) {
   let c;
-  try { c = await (await fetch(`${API}/api/khata/customer/${id}`)).json(); } catch (e) { return; }
+  try { c = await (await fetch(K(`${API}/api/khata/customer/${id}`))).json(); } catch (e) { return; }
   const box = $("person");
   box.dataset.id = id;
   $("pName").textContent = c.name;
@@ -782,8 +798,8 @@ async function showPerson(id) {
   $("pLang").value = c.language || "hi-IN";
   $("pConsent").checked = !!c.reminder_consent;
   $("pConsentAt").textContent = c.consent_at ? `${t("saidYesAt")}: ${new Date(c.consent_at).toLocaleString(t("locale"))}` : "";
-  $("pQr").src = `${API}/api/khata/customer/${id}/qr.png?t=${Date.now()}`;
-  fetch(`${API}/api/khata/customer/${id}/share`).then((r) => r.json()).then((s) => { $("pQrLink").href = API + s.path; }).catch(() => {});
+  $("pQr").src = K(`${API}/api/khata/customer/${id}/qr.png?t=${Date.now()}`);
+  fetch(K(`${API}/api/khata/customer/${id}/share`)).then((r) => r.json()).then((s) => { $("pQrLink").href = API + s.path; }).catch(() => {});
   const ul = $("pEntries");
   ul.innerHTML = "";
   for (const e of c.entries) {
@@ -804,6 +820,13 @@ function openPanel() {
   $("sheet").classList.add("open");
   $("sheet").setAttribute("aria-hidden", "false");
   if (!desktop()) { $("backdrop").hidden = false; body.classList.add("panel"); }
+}
+// No mic (blocked, missing, or no speech service): never a dead end. Open the khata at the typing box.
+function offerTyping() {
+  setMode("idle");
+  setStatus(t("noMicType"));
+  openPanel();
+  setTimeout(() => { $("typed").scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" }); $("text").focus({ preventScroll: true }); }, 350);
 }
 function closePanel() {
   if (desktop()) return;
@@ -844,7 +867,7 @@ const remember = (id, key, def) => {
   try { $(id).checked = (localStorage.getItem(key) ?? def) !== "0"; } catch (e) { $(id).checked = def !== "0"; }
   $(id).addEventListener("change", () => { try { localStorage.setItem(key, $(id).checked ? "1" : "0"); } catch (e) { /* ignore */ } });
 };
-remember("quick", "khata-quick", "1");
+remember("quick", "khata-quick-v2", "0");   // off by default: nothing saves without a yes
 remember("handsfree", "khata-handsfree", "1");
 remember("chime", "khata-chime", "1");
 remember("wake", "khata-wake", "1");
@@ -880,14 +903,14 @@ $("pForm").onsubmit = async (e) => {
   f.append("phone", $("pPhone").value.trim());
   f.append("language", $("pLang").value);
   f.append("consent", $("pConsent").checked ? "true" : "false");
-  await fetch(`${API}/api/khata/customer/${id}`, { method: "POST", body: f });
+  await fetch(K(`${API}/api/khata/customer/${id}`), { method: "POST", body: f });
   await showPerson(id);
   refreshLedger();
 };
 $("resetDemo").onclick = async () => {
   const f = new FormData();
   f.append("pin", prompt("Reset PIN") || "");
-  const res = await fetch(`${API}/api/khata/reset-demo`, { method: "POST", body: f });
+  const res = await fetch(K(`${API}/api/khata/reset-demo`), { method: "POST", body: f });
   if (res.ok) location.reload(); else setStatus(t("resetFailed") + " (" + res.status + ")");
 };
 for (const b of document.querySelectorAll(".langs button")) b.onclick = () => {
@@ -914,6 +937,7 @@ function renderModes() {
   setMode("idle");
   if (desktop()) openPanel();
   try { config = await (await fetch(`${API}/api/config`)).json(); } catch (e) { setStatus(t("offline")); body.classList.add("err"); }
+  if (config.locked && !OWNER_KEY) { setStatus(t("needKey")); body.classList.add("err"); return; }
   if (!canWake()) { $("wakeRow").hidden = true; }
   renderModes();
   refreshLedger();

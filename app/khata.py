@@ -16,6 +16,7 @@ from app import brain, clock, ledger, parser
 SHOP = os.getenv("SHOP_NAME", "Sharma Store")
 TEMPLATE_LANGS = {"hi-IN", "mr-IN", "en-IN", "kn-IN"}
 BIG_AMOUNT = 5000  # amounts above this are also read digit by digit
+QUICK_DEFAULT = False  # quick save is opt-in: by default nothing is saved without a yes
 QUICK_MAX = 2000   # quick save (no "haan" needed) only below this; bigger amounts always ask
 UNDO_WINDOW = 120  # seconds in which "galat" undoes a quick save
 
@@ -107,6 +108,9 @@ T = {
                   "en-IN": "{count} people are due: {names}. Send buttons are on screen."},
     "one_at_a_time": {"hi-IN": "एक-एक करके बोलिए। पहले {name} का बताइए।", "mr-IN": "एकेक करून सांगा. आधी {name} यांचे सांगा.",
                       "en-IN": "One at a time, please. Tell me {name}'s entry first."},
+    "several": {"hi-IN": "{n} एंट्री सुनीं, एक-एक करके लिखता हूँ।", "mr-IN": "{n} नोंदी ऐकल्या, एकेक करून लिहितो.",
+                "en-IN": "I heard {n} entries; one at a time.", "kn-IN": "{n} ಎಂಟ್ರಿ ಕೇಳಿದೆ, ಒಂದೊಂದಾಗಿ ಬರೆಯುತ್ತೇನೆ."},
+    "next_entry": {"hi-IN": "अब अगली:", "mr-IN": "आता पुढची:", "en-IN": "Next:", "kn-IN": "ಈಗ ಮುಂದಿನದು:"},
     "which_new": {"hi-IN": "{old} या नया ग्राहक {new}?", "mr-IN": "{old} की नवीन ग्राहक {new}?", "en-IN": "{old}, or a new customer {new}?"},
     "summary_jama": {"hi-IN": "{period} आपको कुल {jama} मिले, {jn} एंट्री में।{other}",
                      "mr-IN": "{period} तुम्हाला एकूण {jama} मिळाले, {jn} नोंदींमध्ये.{other}",
@@ -451,7 +455,7 @@ def _confirm_reply(sess: dict) -> dict:
     """The read-back, with any sanity warnings spoken first. A routine entry that passed every check saves at once."""
     d, lang = sess["draft"], sess["lang"]
     found = entry_checks(d, lang)
-    if (sess.get("quick_candidate") and sess.get("quick", True) and not found
+    if (sess.get("quick_candidate") and sess.get("quick", QUICK_DEFAULT) and not found
             and (d.get("customer_id") or d.get("new_customer")) and d.get("amount") and d["amount"] < QUICK_MAX):
         return _save(sess, d.get("heard") or "", quick=True)
     text = " ".join([w for _, w in found] + [readback(d, lang)])
@@ -515,6 +519,27 @@ def _save(sess: dict, heard: str, quick: bool = False) -> dict:
 
 
 async def handle(sid: str, text: str, language_code: str | None = None) -> dict:
+    """One turn. Several entries in one breath ("Ramesh ko 200 aur Sunita ko 100 jama") are taken one at a time:
+    the first is read back now, the rest wait, and each starts as soon as the one before is saved or cancelled."""
+    sess = session(sid)
+    lang = sess["lang"]
+    parts = parser.split_entries(text or "") if not sess.get("draft") and parser.count_entries(text or "") > 1 else []
+    if len(parts) > 1:
+        sess["queue"] = parts[1:]
+        out = await _handle(sid, parts[0], language_code)
+        return {**out, "reply": say("several", sess["lang"], n=len(parts)) + " " + out["reply"]}
+    had_draft = bool(sess.get("draft"))
+    if not had_draft:
+        sess.pop("queue", None)  # the owner moved on to something else
+    out = await _handle(sid, text, language_code)
+    if had_draft and not sess.get("draft") and sess.get("queue"):
+        nxt = await _handle(sid, sess["queue"].pop(0))
+        out = {**nxt, "saved": nxt.get("saved") or out.get("saved"),
+               "reply": f'{out["reply"]} {say("next_entry", sess["lang"] or lang)} {nxt["reply"]}'}
+    return out
+
+
+async def _handle(sid: str, text: str, language_code: str | None = None) -> dict:
     sess = session(sid)
     text = (text or "").strip()
     if not text:

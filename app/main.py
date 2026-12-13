@@ -1,4 +1,6 @@
 """Voice turn pipeline: audio -> transcript (Sarvam) -> understanding + reply (Claude) -> speech (Sarvam)."""
+import hmac
+import ipaddress
 import json
 import os
 import time
@@ -10,13 +12,14 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile  # noqa: E402
-from fastapi.responses import StreamingResponse  # noqa: E402
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
 from app import brain, khata, ledger, speech  # noqa: E402
 from app.tracks import load_tracks  # noqa: E402
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+SAY_DIR = Path(__file__).resolve().parent.parent / "say-khata"  # the "Say Khata" front end, same files as on Vercel
 
 app = FastAPI(title="Khata Dost")
 
@@ -52,6 +55,7 @@ def config():
         "speech": speech.speech_enabled(),
         "llm": brain.provider() if brain.llm_enabled() else None,
         "shop": khata.SHOP,
+        "locked": bool(os.getenv("OWNER_KEY")),  # the owner's screens need ?key=… on this server
     }
 
 
@@ -71,6 +75,7 @@ async def turn(
     text: str | None = Form(None),
     audio: UploadFile | None = File(None),
 ):
+    _owner(request)
     _limit(request, "starter", 20)
     tracks = load_tracks()
     if track not in tracks:
@@ -106,11 +111,38 @@ async def turn(
 _hits: dict[tuple[str, str], deque] = defaultdict(deque)
 
 
-def _limit(request: Request, bucket: str, per_minute: int) -> None:
-    """Small in-memory rate limit so a public demo link can't run up the speech and AI bills."""
+def _owner(request: Request) -> None:
+    """The ledger, customers' phone numbers and the paid speech/AI calls are the shop owner's.
+    With OWNER_KEY set, they need the key (?key=… or an X-Owner-Key header); without it the app stays open,
+    so `docker compose up` works with no setup. Customers' own pages (/api/khata/c/{token}) never need it."""
+    need = os.getenv("OWNER_KEY")
+    if not need:
+        return
+    got = request.headers.get("x-owner-key") or request.query_params.get("key") or ""
+    if not hmac.compare_digest(got.encode(), need.encode()):
+        raise HTTPException(401, "owner key needed - open the shop's own link")
+
+
+def _visitor_ip(request: Request) -> str:
     host = request.client.host if request.client else "?"
     # Trust Cloudflare's visitor header only when the request really came through the local tunnel.
-    ip = request.headers.get("cf-connecting-ip", host) if host in ("127.0.0.1", "::1") else host
+    if host in ("127.0.0.1", "::1"):
+        return request.headers.get("cf-connecting-ip", host)
+    # Behind a hosting proxy (Render) every request arrives from a private address. The proxy appends the real
+    # visitor as the LAST X-Forwarded-For entry; earlier entries are whatever the visitor sent, so ignore them.
+    try:
+        private = ipaddress.ip_address(host).is_private
+    except ValueError:
+        private = False
+    xff = request.headers.get("x-forwarded-for")
+    if private and xff:
+        return xff.split(",")[-1].strip() or host
+    return host
+
+
+def _limit(request: Request, bucket: str, per_minute: int) -> None:
+    """Small in-memory rate limit, per visitor, so a public demo link can't run up the speech and AI bills."""
+    ip = _visitor_ip(request)
     q, now = _hits[(ip, bucket)], time.monotonic()
     while q and now - q[0] > 60:
         q.popleft()
@@ -123,6 +155,7 @@ def _limit(request: Request, bucket: str, per_minute: int) -> None:
 async def stt_only(request: Request, audio: UploadFile = File(...), ui_lang: str | None = Form(None)):
     """Speech to text only, for the "Khata" wake word in browsers without their own speech recognition.
     The page sends short clips it heard and checks the words itself; nothing is saved here."""
+    _owner(request)
     _limit(request, "stt", 20)
     data = await audio.read()
     if len(data) < 1500:
@@ -150,10 +183,11 @@ async def khata_turn(
 ):
     """One spoken (or typed) turn of the ledger conversation. ui_lang (hi-IN / en-IN) is the screen language,
     used as the starting reply language until the owner's own speech says otherwise."""
+    _owner(request)
+    _limit(request, "turn", 30)
     khata.lock_language(session, ui_lang)
     if quick is not None:
         khata.set_quick(session, quick != "0")
-    _limit(request, "turn", 30)
     if text and len(text) > 500:
         raise HTTPException(413, "too long - say one entry at a time")
     language_code, t0 = None, time.perf_counter()
@@ -181,7 +215,8 @@ async def khata_turn(
 
 
 @app.get("/api/khata/ledger")
-def khata_ledger():
+def khata_ledger(request: Request):
+    _owner(request)
     customers = ledger.customers_with_balance()
     return {
         "shop": khata.SHOP,
@@ -197,6 +232,7 @@ def khata_ledger():
 @app.get("/api/khata/customer/{customer_id}/share")
 def khata_customer_share(request: Request, customer_id: int):
     """The shop side: the customer's private page link, for the QR code at the counter."""
+    _owner(request)
     _limit(request, "share", 60)
     token = ledger.share_token(customer_id)
     if not token:
@@ -208,6 +244,7 @@ def khata_customer_share(request: Request, customer_id: int):
 def khata_customer_qr(request: Request, customer_id: int):
     import io
     import segno
+    _owner(request)
     _limit(request, "share", 60)
     token = ledger.share_token(customer_id)
     if not token:
@@ -232,7 +269,8 @@ def khata_customer_page(request: Request, token: str):
 
 
 @app.get("/api/khata/customer/{customer_id}")
-def khata_customer(customer_id: int):
+def khata_customer(request: Request, customer_id: int):
+    _owner(request)
     c = ledger.customer_detail(customer_id)
     if not c:
         raise HTTPException(404, "no such customer")
@@ -243,6 +281,7 @@ def khata_customer(customer_id: int):
 def khata_update_customer(request: Request, customer_id: int, phone: str | None = Form(None), language: str | None = Form(None),
                           consent: bool | None = Form(None)):
     """Owner adds a phone number, the customer's language, or records the customer's yes/no to reminders."""
+    _owner(request)
     _limit(request, "customer", 30)
     fields = {k: v for k, v in {"phone": phone, "language": language, "reminder_consent": consent}.items() if v is not None}
     c = ledger.update_customer(customer_id, **fields)
@@ -267,10 +306,25 @@ def khata_reset_demo(request: Request, pin: str | None = Form(None)):
 async def tts(request: Request, text: str, lang: str = "en-IN"):
     if not speech.speech_enabled():
         raise HTTPException(503, "SARVAM_API_KEY not set")
+    _owner(request)
     _limit(request, "tts", 40)
     if len(text) > 400:  # ledger replies and reminders are short; don't let a public link synthesize essays
         raise HTTPException(413, "text too long")
     return StreamingResponse(speech.stream_speech(text, lang), media_type="audio/mpeg")
 
 
+# The home page is "Say Khata", the same front end as the live Vercel link, so `docker compose up` shows what the
+# video shows. The earlier Khata Dost screen stays at /classic; customer pages (/c.html) and /starter.html are unchanged.
+@app.get("/", include_in_schema=False)
+def home():
+    return RedirectResponse("/say/" if SAY_DIR.is_dir() else "/classic")
+
+
+@app.get("/classic", include_in_schema=False)
+def classic():
+    return FileResponse(WEB_DIR / "index.html")
+
+
+if SAY_DIR.is_dir():
+    app.mount("/say", StaticFiles(directory=SAY_DIR, html=True), name="say")
 app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

@@ -8,9 +8,9 @@ Built for **India Runs on Voice** (Scaler × Wispr Flow), Round 2 · theme: *Liv
 
 **Demo video (2:47):** https://youtu.be/ZpQHA0AzN1M
 
-**Live app (Say Khata):** https://khata-dost-voice.vercel.app (use Chrome and allow the mic; say **"Khata"** to start). It's the dark, voice-first front end in [`say-khata/`](say-khata/), running on the same API.
+**Live app (Say Khata):** https://khata-dost-voice.vercel.app (use Chrome and allow the mic; say **"Khata"** to start). It's the dark, voice-first front end in [`say-khata/`](say-khata/), running on the same API. The hosted demo runs on a free server: after it has been idle it restarts and reloads the demo khata, so entries you made earlier may be gone.
 
-**Classic demo:** https://blop77.github.io/khata-dost-voice/ (use Chrome and allow the mic). This fixed link checks that the demo server is up and forwards you to it. If the server is down, it shows the video and the one-command way to run the app yourself.
+**Backup link:** https://blop77.github.io/khata-dost-voice/ (use Chrome and allow the mic). This fixed link checks that the demo server is up and forwards you to it. If the server is down, it shows the video and the one-command way to run the app yourself.
 
 ## Run it (one command, no keys needed)
 
@@ -18,7 +18,7 @@ Built for **India Runs on Voice** (Scaler × Wispr Flow), Round 2 · theme: *Liv
 docker compose up --build
 ```
 
-Open **http://localhost:8000**. It starts on a small labelled demo khata (Ramesh, Sunita, Ganesh).
+Open **http://localhost:8000**: it opens Say Khata, the same screen as the live link (the earlier screen is at `/classic`). It starts on a small labelled demo khata (Ramesh, Sunita, Ganesh).
 
 With no keys it still works end to end:
 - **Speak** in Chrome (it uses the browser's own speech recognition), or **type** in the box, or tap an example chip.
@@ -58,13 +58,17 @@ Without Docker: `pip install -r requirements.txt && uvicorn app.main:app --port 
 
 **हिन्दी / EN switch** (top right) changes all screen text and the starting reply language. The app still answers in whatever language you speak, and English works without keys too ("Sunita paid 400", "Who owes me money?").
 
-**Hands-free confirm** is on by default. After the read-back, the app listens for "haan" on its own, so an entry takes one tap.
+**Hands-free answers** are on by default. After every question the app asks ("किसके नाम लिखूँ?", "लिख दूँ?"), the mic opens on its own for 3 to 5 seconds, so an entry takes one tap.
+
+**Several entries in one breath** ("Ramesh ko 200 udhaar aur Sunita ko 100 jama") are read back and saved one at a time.
+
+**Quick save** (in Settings) is off by default. When the owner turns it on, a routine entry (both readers agree, known customer, usual amount, under ₹2,000) is saved in one sentence, and "ग़लत" takes it back.
 
 ## Why you can trust the numbers
 
 A ledger is money, so the design is built around not getting amounts wrong:
 
-1. **Nothing is saved until the owner hears the entry and says yes.** A stray "haan" after some other question never saves an old draft; the app reads the entry back again first.
+1. **Nothing is saved until the owner hears the entry and says yes** (unless the owner turns on Quick save). A stray "haan" after some other question never saves an old draft; the app reads the entry back again first.
 2. **The AI never speaks a number.** It only extracts the entry. Spoken amounts and balances come from the draft and the SQLite database, through fixed templates.
 3. **Two independent readers (when an AI key is set).** The rule parser (`app/parser.py`) and the AI both read every sentence. With no key, the rule parser works alone. If they disagree on the amount, the app asks ("7 रुपये या 60 रुपये? फिर से रकम बोलिए").
 4. **Big amounts are also read digit by digit** ("7200 रुपये, यानी 7 2 0 0").
@@ -77,7 +81,9 @@ A ledger is money, so the design is built around not getting amounts wrong:
 - Reminders read as an **account statement from the shop**, not a collection notice. WhatsApp's policy bans debt collection.
 - They go only to customers whose consent is recorded **with a timestamp**, and only between **8 am and 7 pm**.
 - Each message is written in the customer's language (Hindi, Marathi, Kannada or English) and ends with how to stop the messages. The owner turns consent off when a customer asks.
-- On a public link, set `RESET_PIN` so visitors can't reset the demo khata. Public endpoints are rate-limited.
+- **Owner key.** Set `OWNER_KEY` on a public server and the ledger, customers' phone numbers, and the paid speech and AI calls need it. The owner opens their link once as `…/?key=YOUR_KEY`; the phone remembers it and drops it from the address bar. Customers' own pages (from the QR) never need it. Left unset, the app stays open, so `docker compose up` works with no setup.
+- On a public link, set `RESET_PIN` so visitors can't reset the demo khata. Public endpoints are rate-limited per visitor.
+- Not built yet: owner login (phone OTP) and several shops per server; one server is one shop.
 - The only data stored is name, phone, language, amounts, items, due dates and the sentence that was heard. Audio is not stored.
 
 ## What is real and what is not
@@ -106,7 +112,8 @@ mic ─▶ Sarvam saaras STT (or browser speech) ─▶ rule parser ─┐
 | `app/ledger.py` | Customers and entries in SQLite, cross-script name matching, balances, undo, who is due |
 | `app/khata.py` | The conversation: draft, follow-up questions, read-back, save on yes, receipts, reminders |
 | `app/main.py` | FastAPI routes, rate limits for public links, keyless start |
-| `web/` | Khata Dost UI (`index.html`, `khata.js`, `khata.css`). The original generic voice starter is at `/starter.html` |
+| `say-khata/` | **Say Khata**, the main UI (home page `/`, and the Vercel link): one glowing mark, the "Khata" wake word |
+| `web/` | The earlier Khata Dost UI, now at `/classic`, the customer page `/c.html`, and the original voice starter at `/starter.html` |
 | `tests/` | Keyless tests for parsing and the conversation (`pytest`) |
 | `docs/` | Pitch deck (`Khata_Dost_pitch.pdf`) and the script that builds it |
 

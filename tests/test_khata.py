@@ -180,9 +180,22 @@ def test_similar_but_different_name_asks():
     assert r["draft"]["name"] == "Sunil" and r["draft"].get("new_customer")
 
 
-def test_two_entries_in_one_breath_are_not_silently_dropped():
-    r = say("Ramesh ko 200 udhaar aur Sunita ko 100 udhaar")
-    assert "एक-एक" in r["reply"] and r["draft"] is None
+def test_two_entries_in_one_breath_are_taken_one_at_a_time():
+    r = say("Ramesh ko 200 udhaar aur Sunita ko 100 jama", sid="m1")
+    assert "2 एंट्री" in r["reply"] and r["draft"]["name"] == "Ramesh" and r["draft"]["amount"] == 200
+    assert r["awaiting"] == "confirm"
+    r = say("haan", sid="m1")                       # saves Ramesh, then reads Sunita back
+    assert r.get("saved") and r["saved"]["entry"]["amount"] == 200
+    assert r["draft"]["name"] == "Sunita" and r["draft"]["amount"] == 100 and r["draft"]["type"] == "jama"
+    assert "अगली" in r["reply"] and r["awaiting"] == "confirm"
+    r = say("nahi", sid="m1")                       # cancelling the second leaves the first saved
+    assert r["draft"] is None and "नहीं लिखा" in r["reply"]
+
+
+def test_items_stay_with_their_own_entry_when_split():
+    from app import parser as P
+    assert P.split_entries("Ramesh ko 200 udhaar aata 5 kg aur Sunita ko 100 jama") == [
+        "Ramesh ko 200 udhaar aata 5 kg", "Sunita ko 100 jama"]
 
 
 @pytest.mark.parametrize("text,name,etype,amount", [
@@ -676,6 +689,18 @@ def _ai_agrees(monkeypatch, **override):
               "language": "hi-IN", **override}
         return rules, ai
     monkeypatch.setattr(khata, "understand", fake)
+    # Quick save is off by default; these tests are about what happens once the owner turns it on.
+    monkeypatch.setattr(khata, "QUICK_DEFAULT", True)
+
+
+def test_quick_save_is_off_unless_the_owner_turns_it_on(monkeypatch):
+    async def fake(sess, text):
+        rules = parser.understand(text, has_draft=bool(sess.get("draft")))
+        return rules, {"intent": rules["intent"], "customer_name": rules.get("customer_name"), "entry_type": rules.get("entry_type"),
+                       "amount_rupees": rules.get("amount_rupees"), "items": None, "due_date": None, "period": None, "language": "hi-IN"}
+    monkeypatch.setattr(khata, "understand", fake)
+    out = say("Ramesh ko dhai sau ka udhaar", sid="q-default")
+    assert not out.get("saved") and out["awaiting"] == "confirm"
 
 
 def test_routine_entry_saves_in_one_sentence(monkeypatch):
@@ -884,3 +909,46 @@ def test_ledger_carries_todays_totals_for_the_day_summary_card():
     say("Ramesh ko 120 udhaar", sid="today1"); say("haan", sid="today1")
     after = c.get("/api/khata/ledger").json()["today"]
     assert after["udhaar"] == before["udhaar"] + 120 and after["udhaar_count"] == before["udhaar_count"] + 1
+
+
+# --- owner key and per-visitor rate limit ------------------------------------------------------
+
+def test_owner_key_locks_the_owner_side_but_not_customer_pages(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    c = TestClient(app)
+    token = c.get("/api/khata/customer/1/share").json()["token"]   # open while OWNER_KEY is unset
+    monkeypatch.setenv("OWNER_KEY", "s3cret")
+    assert c.get("/api/config").json()["locked"] is True
+    for path in ("/api/khata/ledger", "/api/khata/customer/1", "/api/khata/customer/1/share", "/api/khata/customer/1/qr.png"):
+        assert c.get(path).status_code == 401, path
+        assert c.get(path + "?key=wrong").status_code == 401, path
+    assert c.post("/api/khata/turn", data={"session": "k1", "text": "Ramesh ko 50 udhaar"}).status_code == 401
+    assert c.post("/api/khata/customer/1", data={"phone": "9999999999"}).status_code == 401
+    assert c.get("/api/khata/ledger?key=s3cret").status_code == 200
+    assert c.get("/api/khata/ledger", headers={"X-Owner-Key": "s3cret"}).status_code == 200
+    assert c.get(f"/api/khata/c/{token}").status_code == 200       # the customer's own page needs no key
+
+
+def test_rate_limit_counts_each_visitor_behind_a_proxy():
+    from starlette.requests import Request
+    from app.main import _visitor_ip
+    def req(client, xff=None):
+        headers = [(b"x-forwarded-for", xff.encode())] if xff else []
+        return Request({"type": "http", "client": (client, 1234), "headers": headers})
+    assert _visitor_ip(req("10.1.2.3", "1.1.1.1, 203.0.113.9")) == "203.0.113.9"   # the proxy's own entry, not a spoofed one
+    assert _visitor_ip(req("10.1.2.3", "198.51.100.7")) != _visitor_ip(req("10.1.2.3", "203.0.113.9"))
+    assert _visitor_ip(req("8.8.4.4", "1.1.1.1")) == "8.8.4.4"          # no proxy: ignore the header
+
+
+def test_home_is_say_khata_and_classic_stays():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    c = TestClient(app)
+    r = c.get("/", follow_redirects=False)
+    assert r.status_code in (302, 307) and r.headers["location"] == "/say/"
+    page = c.get("/say/")
+    assert page.status_code == 200 and "app.js" in page.text
+    assert "Say Khata" in c.get("/say/app.js").text
+    assert c.get("/classic").status_code == 200 and "khata.js" in c.get("/classic").text
+    assert c.get("/c.html").status_code == 200

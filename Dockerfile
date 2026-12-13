@@ -8,6 +8,7 @@ RUN pip install -r requirements.txt
 
 COPY app ./app
 COPY web ./web
+COPY say-khata ./say-khata
 COPY tracks ./tracks
 
 # Writable by any user: Hugging Face Spaces runs the container as a non-root user.
